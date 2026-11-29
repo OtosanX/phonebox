@@ -584,7 +584,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.oled.lead": "Untuk layar OLED yang menampilkan halaman yang sama selama berjam-jam. Tema hitam AMOLED dan layar malam juga membantu.",
       "s.oled.idleDimHint": "Sentuh membuatnya terang lagi tanpa menekan apapun; jadi lakukan pengganti halaman, pemberitahuan dan prompt izin.",
       "s.weather.openMeteoHint": "Ponsel meminta Open-Meteo untuk lokasi ini hanya ketika halaman memiliki widget yang menggunakan cuaca (waktu, ramalan, matahari dan bulan, jam dengan garis cuacanya, HTML Custom).",
-      "s.display.orientationHint": "Pilih cara layar berputar. Edit tata letak mendatar dan tegak di Halaman.",
+      "s.display.orientationHint": "Anda merancang halaman dalam bentuk lanskap; dalam bentuk potret panel mengatur widget sendiri, dari atas ke bawah. Tablet menggunakan halaman yang sama, hanya lebih besar.",
       "s.rules.countdown": "Page switches menghitung mundur di telepon dan menunggu saat Anda menggunakannya (General › Page switching).",
       "s.rules.pausedUntil": "Aturan dihentikan sampai {time} .",
       "s.pageSwitch.title": "Perubahan halaman",

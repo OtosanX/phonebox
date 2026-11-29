@@ -584,7 +584,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.oled.lead": "Pro OLED obrazovky, které zobrazují stejnou stránku po celé hodiny, pomáhá také černý motiv AMOLED a noční obrazovka.",
       "s.oled.idleDimHint": "Dotykem ji opět rozsvítíte, aniž byste cokoli stiskli; stejně tak přepnutí stránky, oznámení a výzva k povolení.",
       "s.weather.openMeteoHint": "Telefon požádá Open-Meteo o tuto polohu pouze tehdy, když stránka má widget, který používá počasí (počasí, předpověď, slunce a měsíc, hodiny s jeho počasí čáry, Custom HTML).",
-      "s.display.orientationHint": "Vyberte, jak se má obrazovka otáčet. Rozložení na šířku a na výšku upravíte v sekci Stránky.",
+      "s.display.orientationHint": "Stránky navrhujete v orientaci na šířku, v orientaci na výšku panel widgety uspořádá sám odshora dolů. Tablety používají stejné stránky, jen jsou větší.",
       "s.rules.countdown": "Přepínače stránek odpočítávají v telefonu a čekají, dokud je nepoužijete (Obecné › Přepínání stránek).",
       "s.rules.pausedUntil": "Pravidla jsou pozastavena do {time} .",
       "s.pageSwitch.title": "Přepínání stránek",

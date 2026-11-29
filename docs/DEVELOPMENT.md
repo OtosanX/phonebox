@@ -132,8 +132,9 @@ optionally stores its portrait position. A page's `upright: true` enables its cu
 There is no one-time rewrite. An existing page without these fields retains its previous landscape and automatic
 portrait arrangements, including when the device is locked to portrait or follows its display. Older custom
 portrait layouts keep their places. Both layouts travel through page and settings import/export and backups.
-Older apps may ignore the new visibility fields. Use matching agent and app versions when editing or using these
-layouts.
+Missing or invalid visibility flags leave the existing layout rules in effect. Older apps ignore the new fields.
+They can show an orientation-only widget on both screens or use automatic packing for an intentionally empty
+upright layout.
 
 ### Isolated agent runs
 

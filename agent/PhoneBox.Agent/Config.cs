@@ -155,14 +155,14 @@ public sealed class AgentConfig
             .Select(c => new WidgetConfig { Type = c.Type }))).Any(w => w.Type == "hadash") ? new { url = HaAddress.ForPhone(HomeAssistant.Url), alternatives = HaAddress.Alternatives(HaAddress.ForPhone(HomeAssistant.Url)) } : null,
         // MQTT widget actions: the name, the kind and a slider's range of those an MQTT widget on an enabled page this phone
         // shows lists with its control option on. The topics, payloads, QoS and retain flags stay on this computer
-        mqttActions = MqttActions.ForPhone(Mqtt, PagesFor(deviceId).Where(p => p.Enabled).SelectMany(p => p.LayoutWidgets())
+        mqttActions = MqttActions.ForPhone(Mqtt, PagesFor(deviceId).Where(p => p.Enabled).SelectMany(p => p.Widgets ?? [])
             .SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => c.Enabled).Select(c => new WidgetConfig { Type = c.Type, Options = c.Options })))),
     };
 
 
     /// <summary>Ending processes is allowed when an enabled page has a processes widget that allows it.</summary>
     public IEnumerable<WidgetConfig> Widgets(bool enabledPagesOnly = false) => Pages.Where(p => !enabledPagesOnly || p.Enabled)
-        .SelectMany(p => enabledPagesOnly ? p.LayoutWidgets() : p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => c.Enabled)
+        .SelectMany(p => p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => c.Enabled)
             .Select(c => new WidgetConfig { Type = c.Type, Options = c.Options })));
 
     public bool AllowKill() => Widgets(enabledPagesOnly: true)
@@ -565,14 +565,8 @@ public sealed class PageConfig
     /// </summary>
     public bool? Upright { get; set; }
     /// <summary>Distinguishes a deliberately empty upright layout from an older page with missing places.</summary>
+    [JsonConverter(typeof(OptionalTrueJsonConverter))]
     public bool? UprightEmpty { get; set; }
-
-    internal IEnumerable<WidgetConfig> LayoutWidgets()
-    {
-        var widgets = Widgets ?? [];
-        var customUpright = Upright == true && (UprightEmpty == true || widgets.Any(w => w.Upright is not null));
-        return widgets.Where(w => w.LandscapeHidden != true || !customUpright || w.Upright is not null);
-    }
 
     /// <summary>Create the page from this template (templates.json) when it has no widgets yet.</summary>
     public string? Template { get; set; }
@@ -606,6 +600,7 @@ public sealed class WidgetConfig
     /// <summary>Its place on the page's own upright layout (<see cref="PageConfig.Upright"/>); null = left off it.</summary>
     public GridPlace? Upright { get; set; }
     /// <summary>Leave this widget off landscape while keeping its upright place and options.</summary>
+    [JsonConverter(typeof(OptionalTrueJsonConverter))]
     public bool? LandscapeHidden { get; set; }
 
     public JsonElement? Opt(string key) => Options is not null && Options.TryGetValue(key, out var v) ? v : null;
@@ -1677,4 +1672,21 @@ internal sealed class OptInBoolJsonConverter : JsonConverter<bool>
 
     public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) =>
         writer.WriteBooleanValue(value);
+}
+
+/// <summary>Keep optional layout flags out of legacy layouts unless they are explicitly enabled.</summary>
+internal sealed class OptionalTrueJsonConverter : JsonConverter<bool?>
+{
+    public override bool? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.True) return true;
+        reader.Skip();
+        return null;
+    }
+
+    public override void Write(Utf8JsonWriter writer, bool? value, JsonSerializerOptions options)
+    {
+        if (value == true) writer.WriteBooleanValue(true);
+        else writer.WriteNullValue();
+    }
 }

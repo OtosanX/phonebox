@@ -106,7 +106,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.oled.lead": "Saatlerce aynı sayfayı gösteren OLED ekranları için AMOLED siyah tema ve gece ekranı da yardımcı oluyor.",
       "s.oled.idleDimHint": "Bir dokunma, herhangi bir şeye basmadan tekrar aydınlatır; aynı şekilde bir sayfa değiştirme, bir bildirim ve izin promptu.",
       "s.weather.openMeteoHint": "Telefon, sadece bir sayfa havayı kullanan bir widget (hava durumu, tahmin, güneş ve ay, hava çizgisi ile saat, Özel HTML) olduğunda bu konum için Open-Meteo'ya soruyor.",
-      "s.display.orientationHint": "Ekranın nasıl döneceğini seçin. Yatay ve dikey düzenleri Sayfalar bölümünde düzenleyin.",
+      "s.display.orientationHint": "Yatay olarak sayfalar tasarlıyorsunuz; dikey olarak panel widget'ları kendiliğinden, yukarıdan aşağıya düzenler. Tabletler aynı sayfaları kullanıyor, sadece daha büyük.",
       "s.rules.countdown": "Sayfa geçiş telefonda geri sayım yapar ve onu kullanırken bekleyin (Genel › Sayfa geçişi).",
       "s.rules.pausedUntil": "Kural {time}'ye kadar durdurulur.",
       "s.pageSwitch.lead": "Kuralların, webhooks'ların ve boş dönüşün sayfayı nasıl değiştirdiği. Atlamak yerine telefon \"Claude bana ihtiyacı var - 3 dakika içinde AI'ye geçiyor...\" ile Kal ve Git şimdi gösteriyor, sonra da kayboluyor. Paneli kullanırken hiçbir zaman bir sayfayı uzaklaştırmıyor ve ekranı ileri geri döndürmek yerine sıralarını bekleyen birbiri ardına ateşlenen kurallar.",

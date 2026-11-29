@@ -369,6 +369,7 @@ Double-click the tray icon on Windows (or open <http://127.0.0.1:8765>):
   widgets that do not fit are listed below the canvas and remain available to place by hand.
   **General → Display → Orientation** controls whether the phone stays in landscape or portrait, or switches layouts as
   its display rotates. Each phone follows its own screen, keeping the current page when it rotates.
+  Older PhoneBox apps ignore the new visibility setting and can show an orientation-only widget on both screens.
   **Live preview** swaps the canvas for the real panel with your unsaved changes and live data.
 - **Rules**: automations, see [Rules](#rules).
 - **Shortcuts**: add, edit, reorder and test keys (label, emoji, colour). A key runs a program, presses a key

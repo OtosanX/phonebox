@@ -34,7 +34,7 @@ public class UprightLayoutTests
     }
 
     [Fact]
-    public void OrientationMembershipRoundTripsAndHiddenWidgetsCannotAct()
+    public void OrientationMembershipRoundTripsWithoutChangingWidgetLookups()
     {
         var original = Load("""
             {"pages":[{"id":"work","title":"Work","upright":true,"widgets":[
@@ -55,11 +55,37 @@ public class UprightLayoutTests
         Assert.True(config.Pages[1].UprightEmpty);
         Assert.NotNull(PanelWidgets.Find(config, null, "work/upright", "app-console"));
         Assert.NotNull(PanelWidgets.Find(config, null, "work/landscape", "app-console"));
-        Assert.Null(PanelWidgets.Find(config, null, "work/neither", "app-console"));
-        Assert.DoesNotContain(config.Widgets(enabledPagesOnly: true), w => w.Id == "neither");
+        Assert.NotNull(PanelWidgets.Find(config, null, "work/neither", "app-console"));
+        Assert.Contains(config.Widgets(enabledPagesOnly: true), w => w.Id == "neither");
         var pages = JsonSerializer.SerializeToElement(config.ToPublic(), ConfigStore.WriteOpts).GetProperty("pages");
         Assert.True(pages[0].GetProperty("widgets")[0].GetProperty("landscapeHidden").GetBoolean());
         Assert.True(pages[1].GetProperty("uprightEmpty").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("false")]
+    [InlineData("1")]
+    [InlineData("\"true\"")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    public void InvalidVisibilityFlagsKeepTheLegacyLayoutAndItsOptions(string flag)
+    {
+        var config = Load($$$"""
+            {"pages":[{"id":"example","title":"Example","upright":true,"uprightEmpty":{{{flag}}},"widgets":[
+                {"id":"note","type":"note","x":3,"y":1,"w":4,"h":2,"landscapeHidden":{{{flag}}},"options":{"text":"Keep me"}}
+            ]}]}
+            """);
+        var page = Assert.Single(config.Pages);
+        var widget = Assert.Single(page.Widgets!);
+        Assert.Null(page.Upright);
+        Assert.Null(page.UprightEmpty);
+        Assert.Null(widget.LandscapeHidden);
+        Assert.Equal("Keep me", widget.Str("text"));
+        Assert.Equal((3, 1, 4, 2), (widget.X, widget.Y, widget.W, widget.H));
+        var publiclyVisible = JsonSerializer.SerializeToElement(config.ToPublic(), ConfigStore.WriteOpts).GetProperty("pages")[0];
+        Assert.False(publiclyVisible.TryGetProperty("uprightEmpty", out _));
+        Assert.False(publiclyVisible.GetProperty("widgets")[0].TryGetProperty("landscapeHidden", out _));
     }
 
     private static AgentConfig Load(string json)

@@ -584,7 +584,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.oled.lead": "對於OLED螢幕顯示同一頁數小時. AMOLED黑色主題和夜間螢幕也有幫助.",
       "s.oled.idleDimHint": "觸摸一下就會亮起來，不用按任何東西；同樣也可以切換頁面、通知和權限提示。",
       "s.weather.openMeteoHint": "只有在頁面有使用天氣的小工具(天氣、預報、太陽和月亮、帶有天氣線的時鐘、自定義 HTML)時,手機才會要求 Open-Meteo 提供此位置。",
-      "s.display.orientationHint": "選擇螢幕旋轉方式。在「頁面」中編輯橫向與直向版面。",
+      "s.display.orientationHint": "您可以以橫向設計頁面;在縱向模式下,面板會自動排列小工具,從上到下。 平板電腦使用相同的頁面,只是更大了。",
       "s.rules.countdown": "頁面切換在手機上進行倒數,並等待您使用它(一般 › 頁面切換 ) 。",
       "s.rules.pausedUntil": "規則停止運作直到 {time} 。",
       "s.pageSwitch.title": "頁面切換",

@@ -24,6 +24,19 @@ async function seed(page, pages) {
 
 const area = (page, text) => page.locator('.w-note', { hasText: text }).evaluate((el) => el.closest('.w').style.gridArea);
 
+test('the panel keeps legacy placements when new layout flags are missing or invalid', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  const ignored = await page.evaluate(async () => {
+    const { landscapePlace, hasUprightLayout } = await import('/panel/grid.js');
+    return [undefined, null, false, 1, 'true', {}, []].map((flag) => {
+      const widget = { type: 'note', x: 0, y: 0, w: 5, h: 2, landscapeHidden: flag };
+      const layout = { upright: true, uprightEmpty: flag, widgets: [widget] };
+      return landscapePlace(widget) === widget && !hasUprightLayout(layout, () => true);
+    });
+  });
+  expect(ignored).toEqual(Array(7).fill(true));
+});
+
 test('upright, a page with its own layout puts each widget at its upright place and leaves out the others', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1280 });
   await seed(page, [OWN]);

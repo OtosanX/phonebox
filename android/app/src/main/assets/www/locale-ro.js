@@ -580,7 +580,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.oled.lead": "Pentru ecranele OLED care arată aceeași pagină ore în șir. Tema Negru AMOLED și ecranul de noapte ajută și ele.",
       "s.oled.idleDimHint": "O atingere îl face din nou luminos fără să apeși nimic; la fel o schimbare de pagină, o notificare și o solicitare de permisiune.",
       "s.weather.openMeteoHint": "Telefonul cere de la Open-Meteo date pentru această locație doar cât timp o pagină are un widget care folosește vremea (vremea, prognoza, soare și lună, un ceas cu linia de vreme, HTML personalizat).",
-      "s.display.orientationHint": "Alege cum se rotește ecranul. Editează aspectele orizontal și vertical în Pagini.",
+      "s.display.orientationHint": "Paginile le creezi în modul peisaj; în modul portret panoul aranjează singur widgeturile, de sus în jos. Tabletele folosesc aceleași pagini, doar mai mari.",
       "s.rules.countdown": "Schimbările de pagină au o numărătoare inversă pe telefon și așteaptă cât timp îl folosești (General › Schimbarea paginilor).",
       "s.rules.pausedUntil": "Regulile sunt în pauză până la {time}.",
       "s.pageSwitch.title": "Schimbarea paginilor",

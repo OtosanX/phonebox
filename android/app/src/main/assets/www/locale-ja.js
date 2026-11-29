@@ -584,7 +584,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.oled.lead": "OLEDスクリーンは、同じページを何時間も表示するために。AMOLEDブラックテーマと夜間スクリーンも役立ちます。",
       "s.oled.idleDimHint": "何も押さないでタッチすると明るくなり、ページスイッチや通知、許可プロンプトも同様です。",
       "s.weather.openMeteoHint": "電話は Open-Meteo にこの場所を問い合わせるのは、ページが天気を使ったウィジェット（天気、予報、日月、時計と天気線、カスタム HTML）を持っている場合のみです。",
-      "s.display.orientationHint": "画面の回転方法を選びます。縦向きと横向きのレイアウトは「ページ」で編集できます。",
+      "s.display.orientationHint": "ページを横長にデザインします。縦長ではパネルがウィジェットを自動的に上から下へ並べます。タブレットは同じページを使用しますが、大きくなります。",
       "s.rules.countdown": "ページ切り替えは、携帯電話でカウントダウンし、使用中に待ちます。",
       "s.rules.pausedUntil": "ルールは {time} まで一時停止します。",
       "s.pageSwitch.title": "ページ切り替え",
