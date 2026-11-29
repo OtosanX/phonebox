@@ -125,16 +125,15 @@ Templates live in [`templates.json`](../agent/PhoneBox.Agent/templates.json).
 ### Orientation layout compatibility
 
 Pages keep one widget collection. Each widget's top-level `x/y/w/h` is its landscape position and `upright`
-optionally stores its portrait position. A page's `upright: true` enables its custom portrait layout. An optional
-`uprightEmpty: true` distinguishes an intentionally empty portrait layout from older pages with missing positions.
-`landscapeHidden: true` leaves a widget off landscape. These fields do not duplicate widget options or shortcut IDs.
+optionally stores its portrait position. A page's `upright: true` enables its custom portrait layout when at least one
+widget has an upright position. `landscapeHidden: true` leaves a widget off landscape. Both layouts share widget
+options and shortcut IDs.
 
-There is no one-time rewrite. An existing page without these fields retains its previous landscape and automatic
+There is no one-time rewrite. An existing page without the new visibility flag retains its previous landscape and automatic
 portrait arrangements, including when the device is locked to portrait or follows its display. Older custom
 portrait layouts keep their places. Both layouts travel through page and settings import/export and backups.
-Missing or invalid visibility flags leave the existing layout rules in effect. Older apps ignore the new fields.
-They can show an orientation-only widget on both screens or use automatic packing for an intentionally empty
-upright layout.
+Missing or invalid values leave the existing layout rules in effect. Older apps ignore `landscapeHidden` and can
+show an upright-only widget on both screens.
 
 ### Isolated agent runs
 

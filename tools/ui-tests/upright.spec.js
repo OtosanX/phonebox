@@ -30,7 +30,7 @@ test('the panel keeps legacy placements when new layout flags are missing or inv
     const { landscapePlace, hasUprightLayout } = await import('/panel/grid.js');
     return [undefined, null, false, 1, 'true', {}, []].map((flag) => {
       const widget = { type: 'note', x: 0, y: 0, w: 5, h: 2, landscapeHidden: flag };
-      const layout = { upright: true, uprightEmpty: flag, widgets: [widget] };
+      const layout = { upright: true, widgets: [widget] };
       return landscapePlace(widget) === widget && !hasUprightLayout(layout, () => true);
     });
   });
@@ -355,21 +355,19 @@ test('landscape membership and size edits preserve the custom upright arrangemen
   await expect(page.locator('#canvas .wb[data-i="1"]')).toHaveCSS('grid-area', '5 / 1 / span 8 / span 6');
 });
 
-test('leaving the last upright widget off stays empty, and reset can be canceled', async ({ page }) => {
+test('leaving the last upright widget off restores automatic packing through save and reload', async ({ page }) => {
   await openUpright(page, [OWN]);
   await page.locator('#canvas .wb').click();
   await page.getByRole('button', { name: 'Leave off upright' }).click();
-  await expect(page.locator('#canvas .wb')).toHaveCount(0);
-  await expect(page.locator('#uprightOff button')).toHaveCount(2);
-  page.once('dialog', (dialog) => dialog.dismiss());
-  await page.locator('#uprightReset').click();
-  await expect(page.locator('#canvas .wb')).toHaveCount(0);
+  await expect(page.locator('#canvas')).toHaveClass(/\bauto\b/);
+  await expect(page.locator('#canvas .wb')).toHaveCount(2);
+  await expect(page.locator('#uprightReset')).toBeHidden();
+  expect(await saved(page)).toEqual({ upright: null, places: [null, null] });
   await page.locator('#save').click();
   await expect(page.locator('#save')).toBeDisabled();
   await page.setViewportSize({ width: 400, height: 800 });
   await page.goto('/panel/');
-  await expect(page.locator('.page[data-id="games"] .grid')).toBeAttached();
-  await expect(page.locator('.w-note')).toHaveCount(0);
+  await expect(page.locator('.w-note')).toHaveCount(2);
   await page.setViewportSize({ width: 800, height: 400 });
   await expect(page.locator('.w-note')).toHaveCount(2);
 });

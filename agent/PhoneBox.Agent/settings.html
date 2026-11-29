@@ -1476,17 +1476,14 @@ function uprightPlan(page) {
 function applyUpright(page, plan) {
   for (const w of page.widgets || []) { const at = plan.get(w); if (at) w.upright = at; else delete w.upright; }
   page.upright = true;
-  tidyUpright(page);
 }
 function dropUpright(page) {
   delete page.upright;
-  delete page.uprightEmpty;
   for (const w of page.widgets || []) delete w.upright;
 }
-/** An explicitly edited layout can be empty without re-enabling automatic packing. */
+/** With no widget on its own upright layout, the page goes back to automatic. */
 function tidyUpright(page) {
-  if (page.upright === true && !page.widgets.some((w) => gridLib.uprightPlace(w))) page.uprightEmpty = true;
-  else delete page.uprightEmpty;
+  if (page.upright === true && !ownUpright(page)) dropUpright(page);
 }
 let previewPhones = [], previewDeviceId = '', automaticPreviewDeviceId = '';
 function previewViewport(fallback, matchScreen = true) {
@@ -1709,8 +1706,7 @@ function fitPages(pages) {
       }
     }
     const placed = p.widgets.some((w) => w.upright);
-    if (p.upright !== true || placed || p.uprightEmpty !== true) delete p.uprightEmpty;
-    if (p.upright !== true || (!placed && !p.uprightEmpty)) delete p.upright;
+    if (p.upright !== true || !placed) delete p.upright;
   }
   return list;
 }

@@ -122,7 +122,7 @@ public sealed class AgentConfig
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         pages = PagesFor(deviceId).Select(p => new
         {
-            p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright, p.UprightEmpty,
+            p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
             widgets = (p.Widgets ?? []).Select(w => new
             {
                 w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance, w.Upright, w.LandscapeHidden,
@@ -564,9 +564,6 @@ public sealed class PageConfig
     /// upright, the panel packs the landscape page into columns by itself.
     /// </summary>
     public bool? Upright { get; set; }
-    /// <summary>Distinguishes a deliberately empty upright layout from an older page with missing places.</summary>
-    [JsonConverter(typeof(OptionalTrueJsonConverter))]
-    public bool? UprightEmpty { get; set; }
 
     /// <summary>Create the page from this template (templates.json) when it has no widgets yet.</summary>
     public string? Template { get; set; }
@@ -1295,7 +1292,6 @@ public sealed partial class ConfigStore(string path)
                 ? reservedPage : UniqueLayoutId(LayoutId(tpl?.Id ?? p.Title, "page"), pageIds);
             if (!string.IsNullOrWhiteSpace(originalId)) originalIds.TryAdd(originalId, p.Id);
             if (p.Upright != true) p.Upright = null;
-            if (p.Upright != true || p.UprightEmpty != true) p.UprightEmpty = null;
             p.Template = null;
             p.Type = null;
             p.Options = null;
@@ -1329,8 +1325,7 @@ public sealed partial class ConfigStore(string path)
             p.Widgets = widgets;
             // a page whose widgets have no upright place (its widgets replaced from a template, say) has no upright
             // layout of its own: upright, the panel packs it automatically
-            if (widgets.Any(w => w.Upright is not null)) p.UprightEmpty = null;
-            else if (p.UprightEmpty != true) p.Upright = null;
+            if (p.Upright == true && widgets.All(w => w.Upright is null)) p.Upright = null;
             pages.Add(p);
         }
         if (pages.Count > 0 && pages.All(p => !p.Enabled)) pages[0].Enabled = true;

@@ -98,4 +98,4 @@ export const landscapePlace = (widget) => widget?.landscapeHidden === true ? nul
 
 /** Legacy pages with missing upright places still use automatic packing. */
 export const hasUprightLayout = (page, knownWidget) => page?.upright === true
-  && (page.uprightEmpty === true || page.widgets.some((w) => knownWidget(w) && uprightPlace(w)));
+  && (page.widgets || []).some((w) => knownWidget(w) && uprightPlace(w));
