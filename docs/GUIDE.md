@@ -360,8 +360,9 @@ Double-click the tray icon on Windows (or open <http://127.0.0.1:8765>):
   **Landscape** and **Upright** switch the canvas between the two ways the phone can be held. Upright, a page is
   packed automatically from its landscape layout, as the panel does it; move or resize a widget there and the page
   gets an upright layout of its own (6 × 12), which a phone or tablet held upright uses as it is. In a custom
-  layout, adding or duplicating a widget places it only on the selected screen. **Leave off landscape** and
-  **Leave off upright** hide a widget on that screen. Use the list below the canvas to put it back. **Remove**
+  layout, adding or duplicating a widget gives it an upright position when there is room. The widget is also
+  added to landscape, including when editing upright. **Leave off landscape** and **Leave off upright** hide a
+  widget on that screen. Use the list below the canvas to put it back. **Remove**
   deletes the widget from both layouts after confirmation. A widget placed on both shares its options, appearance,
   and shortcut references. **Back to automatic** replaces a custom upright arrangement after confirmation.
   **Clear** and **Replace with template** apply to both layouts after confirmation.

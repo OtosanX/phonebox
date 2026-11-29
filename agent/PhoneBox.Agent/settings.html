@@ -1667,14 +1667,21 @@ function uprightSpot(page, ww, hh, minW, minH, at = (o) => gridLib.uprightPlace(
   const cols = EDITOR_SCREENS.upright.cols, rows = EDITOR_SCREENS.upright.rows, size = gridLib.portraitSize({ w: ww, h: hh }, cols);
   return freeSpot(page, size.w, size.h, minW, minH, cols, rows, at);
 }
-/** Arrange a new widget on the selected layout. Upright-only widgets keep valid legacy coordinates. */
+/** Add to landscape, then to a custom upright layout if it has room. Automatic upright packs it itself. */
 function newWidgetSpot(page, ww, hh, minW, minH) {
-  if (!uprightOn()) return freeSpot(page, ww, hh, minW, minH);
-  const start = ownUpright(page) ? null : uprightPlan(page);
-  const upright = uprightSpot(page, ww, hh, minW, minH, start ? (w) => start.get(w) : undefined);
-  if (!upright) return null;
-  if (start) applyUpright(page, start);
-  return { x: 0, y: 0, w: ww, h: hh, landscapeHidden: true, upright };
+  let spot;
+  if (!uprightOn()) spot = freeSpot(page, ww, hh, minW, minH);
+  else {
+    const landscape = gridLib.landscapePlace, cols = catalog.cols || 12;
+    // Prefer the landscape rows a phone can show before trying extra tablet rows.
+    spot = freeSpot(page, ww, hh, minW, minH, cols, catalog.rows || 6, landscape)
+      || (tabletRowsOn() ? freeSpot(page, ww, hh, minW, minH, cols, catalog.maxRows || 18, landscape) : null);
+  }
+  if (spot && ownUpright(page)) {
+    const upright = uprightSpot(page, ww, hh, minW, minH);
+    if (upright) spot.upright = upright;
+  }
+  return spot;
 }
 
 // Widgets that arrive through Apply JSON or an imported page file can lack a grid position. Without one a drag
@@ -2142,7 +2149,7 @@ function renderInspector() {
           if (!spot) { toast(t('s.js.noFreeSpaceCopy'), true); return; }
           const copy = { ...JSON.parse(JSON.stringify(w)), id: '', ...spot };
           if (!spot.upright) delete copy.upright;
-          if (!spot.landscapeHidden) delete copy.landscapeHidden;
+          delete copy.landscapeHidden;
           p.widgets.push(copy); tidyUpright(p); selWidget = p.widgets.length - 1; renderCanvas(); renderInspector(); changed();
         } }, t('s.js.dup')),
         h('button', { class: 'btn sm danger', onclick: () => {

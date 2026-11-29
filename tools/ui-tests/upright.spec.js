@@ -127,22 +127,30 @@ test('a widget can be left off the upright layout, put back, and the page set ba
   await expect(page.locator('#canvas')).toHaveClass(/\bauto\b/);
 });
 
-test('a widget added while editing upright starts on that layout only', async ({ page }) => {
-  await openUpright(page, [OWN]);
-  await page.locator('#palSearch').fill('sticky note');
-  await page.locator('#palette .pal').first().click();
-  const added = await page.evaluate(() => cfg.pages[0].widgets.at(-1));
-  expect(added.landscapeHidden).toBe(true);
-  expect(added.upright).toBeTruthy();
-  expect(added.upright.x + added.upright.w).toBeLessThanOrEqual(6);
-  expect(added.upright.y + added.upright.h).toBeLessThanOrEqual(12);
-  await page.locator('#screenSeg [data-screen="phone"]').click();
-  await expect(page.locator('#canvas .wb')).toHaveCount(2);
-  await expect(page.locator('#uprightOff button')).toHaveCount(1);
-  await page.locator('#uprightOff button').click();
-  await expect(page.locator('#canvas .wb')).toHaveCount(3);
-  expect(await page.evaluate(() => cfg.pages[0].widgets.at(-1).upright)).toEqual(added.upright);
-});
+for (const [screen, label] of [['upright', 'Upright'], ['phone', 'Landscape']]) {
+  test(`a widget added from ${label} gets both placements on a custom upright page`, async ({ page }) => {
+    await openUpright(page, [OWN]);
+    await page.locator(`#screenSeg [data-screen="${screen}"]`).click();
+    await page.locator('#palSearch').fill('sticky note');
+    await page.locator('#palette .pal').first().click();
+    const added = await page.evaluate(() => cfg.pages[0].widgets.at(-1));
+    expect(added.landscapeHidden).toBeUndefined();
+    expect(added.x + added.w).toBeLessThanOrEqual(12);
+    expect(added.y + added.h).toBeLessThanOrEqual(6);
+    expect(added.upright.x + added.upright.w).toBeLessThanOrEqual(6);
+    expect(added.upright.y + added.upright.h).toBeLessThanOrEqual(12);
+
+    await page.locator('#screenSeg [data-screen="phone"]').click();
+    await expect(page.locator('#canvas .wb')).toHaveCount(3);
+    await page.locator('#canvas .wb[data-i="2"]').click();
+    await page.getByRole('button', { name: 'Leave off landscape' }).click();
+    await expect(page.locator('#canvas .wb')).toHaveCount(2);
+    await expect(page.locator('#uprightOff button')).toHaveCount(1);
+    await page.locator('#screenSeg [data-screen="upright"]').click();
+    await expect(page.locator('#canvas .wb[data-i="2"]')).toBeVisible();
+    expect(await page.evaluate(() => cfg.pages[0].widgets.at(-1).upright)).toEqual(added.upright);
+  });
+}
 
 test('without the tablet screens the editor offers Landscape and Upright', async ({ page }) => {
   await openUpright(page, [AUTO]);
@@ -305,26 +313,24 @@ test('Replace widgets from a template and Clear drop the page\'s own upright lay
   expect(await saved(page)).toEqual({ upright: null, places: [] });
 });
 
-test('adding in the automatic upright view starts a custom layout without needing landscape space', async ({ page }) => {
+test('adding in automatic Upright uses landscape space and keeps automatic packing', async ({ page }) => {
   // Two full-width widgets occupy all landscape rows.
   await page.setViewportSize({ width: 1280, height: 900 });
   await seedWith(page, [note('A', 0, 0, 12, 3), note('B', 0, 3, 12, 3)], false);
   await page.goto('/settings/#pages');
-  // Leave a portrait space before adding; the landscape grid remains full.
-  await page.locator('#canvas .wb').last().click();
-  await page.getByRole('button', { name: 'Leave off upright' }).click();
   await page.locator('#palSearch').fill('sticky note');
   await page.locator('#palette .pal').first().click();
-  expect(await page.evaluate(() => cfg.pages[0].widgets.map((w) => w.landscapeHidden || false))).toEqual([false, false, true]);
+  expect(await page.evaluate(() => cfg.pages[0].widgets.length)).toBe(2);
 
   await seedWith(page, [note('A', 0, 0, 12, 3)], false);
   await page.goto('/settings/#pages');
   await page.locator('#palSearch').fill('sticky note');
   await page.locator('#palette .pal').first().click();
   const added = await page.evaluate(() => cfg.pages[0].widgets.at(-1));
-  expect(added.landscapeHidden).toBe(true);
-  expect(added.upright).toBeTruthy();
-  expect((await saved(page)).upright).toBe(true);
+  expect(added.y + added.h).toBeLessThanOrEqual(6);
+  expect(added.landscapeHidden).toBeUndefined();
+  expect(added.upright).toBeUndefined();
+  expect((await saved(page)).upright).toBeNull();
   await expect(page.locator('#canvas .wb')).toHaveCount(2);
 });
 
