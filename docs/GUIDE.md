@@ -357,6 +357,9 @@ Double-click the tray icon on Windows (or open <http://127.0.0.1:8765>):
 - **Pages**: add pages from templates, reorder, show/hide, export and import them as files, choose how long each page
   may stay before the panel goes home; arrange widgets on a phone-sized canvas (drag to move, drag
   the corner to resize) and set their options. The widget palette is grouped by category and searchable.
+  **Automatic** matches the selected connected display in both the editor and Live preview, including its current
+  orientation. With **More rows on a tablet** enabled, this uses the tablet's extra rows. Use the screen buttons to
+  preview a different layout. Without a connected display, Automatic uses the landscape phone grid.
   **Landscape** and **Upright** switch the canvas between the two ways the phone can be held. Upright, a page is
   packed automatically from its landscape layout, as the panel does it; move or resize a widget there and the page
   gets an upright layout of its own (6 × 12), which a phone or tablet held upright uses as it is. Widgets left off

@@ -528,7 +528,8 @@ nav a.on::before { color: var(--accent); }
             <div class="stage-bar">
               <div class="seg" id="stageSeg"><button data-v="layout" class="on" data-i18n="s.pages.layout">Layout</button><button data-v="live" data-i18n="s.pages.livePreview">Live preview</button></div>
               <div class="seg" id="screenSeg" role="group" aria-label="Screen">
-                <button type="button" data-screen="phone" class="on" data-i18n="s.pages.screen.phone">Phone</button>
+                <button type="button" data-screen="auto" class="on">Automatic</button>
+                <button type="button" data-screen="phone" data-i18n="s.pages.screen.phone">Phone</button>
                 <button type="button" data-screen="tablet" data-i18n="s.pages.screen.tablet">Tablet</button>
                 <button type="button" data-screen="wide" data-i18n="s.pages.screen.wide">Wide tablet</button>
                 <button type="button" data-screen="upright" data-i18n="s.pages.screen.upright">Upright</button>
@@ -1424,12 +1425,25 @@ const EDITOR_SCREENS = {
   // a page's own upright layout (grid.js UPRIGHT_COLS × UPRIGHT_ROWS), drawn in a 800 × 1280 tablet's proportions
   upright: { cols: 6, rows: 12, aspect: (800 - 28) / (1280 - 27), previewW: 800, previewH: 1280, upright: true },
 };
-let editorScreenId = 'phone';
-try { editorScreenId = localStorage.getItem('pb-editor-screen') || 'phone'; } catch (_) {}
-if (!EDITOR_SCREENS[editorScreenId]) editorScreenId = 'phone';
+let editorScreenId = 'auto';
+try { editorScreenId = localStorage.getItem('pb-editor-screen') || 'auto'; } catch (_) {}
+const isEditorScreen = (id) => id === 'auto' || Object.keys(EDITOR_SCREENS).includes(id);
+if (!isEditorScreen(editorScreenId)) editorScreenId = 'auto';
 // Without Settings › Display › More rows on a tablet, every screen shows the phone page, so the editor does too.
 const tabletRowsOn = () => cfg?.display?.tabletRows === true;
-const editorScreen = () => EDITOR_SCREENS[editorScreenId === 'upright' || tabletRowsOn() ? editorScreenId : 'phone'];
+const editorPreset = () => editorScreenId === 'upright' || tabletRowsOn() ? editorScreenId : 'phone';
+function editorScreen() {
+  if (editorScreenId !== 'auto') return EDITOR_SCREENS[editorPreset()];
+  const v = connectedViewport();
+  if (!v || !gridLib) return EDITOR_SCREENS.phone;
+  const grid = gridLib.gridForViewport(v.width, v.height, { tabletRows: tabletRowsOn() });
+  const screen = grid.portrait ? EDITOR_SCREENS.upright : { ...EDITOR_SCREENS.phone, cols: grid.cols, rows: grid.rows };
+  return { ...screen, aspect: v.width / v.height };
+}
+const editorScreenKey = () => {
+  const { cols, rows, aspect, upright } = editorScreen();
+  return `${cols} ${rows} ${aspect} ${Boolean(upright)}`;
+};
 const uprightOn = () => editorScreen().upright === true;
 // The cells a widget takes on the screen being edited: its own x/y/w/h, or its place on the page's upright layout
 // (null when it is left off that layout).
@@ -1443,7 +1457,7 @@ let gridLib = null;
 const ownUpright = (page) => page?.upright === true && (page.widgets || []).some((w) => catalog.widgets.some((cw) => cw.type === w.type) && gridLib.uprightPlace(w));
 // The upright screen the editor stands for: the preview phone (or an 800 × 1280 tablet) held upright.
 function uprightScreen() {
-  const v = previewViewport(EDITOR_SCREENS.upright), opts = { tabletRows: tabletRowsOn() };
+  const v = layoutPreviewViewport(EDITOR_SCREENS.upright), opts = { tabletRows: tabletRowsOn() };
   return { viewport: gridLib.gridForViewport(v.width, v.height, opts), designed: gridLib.designGrid(v.width, v.height, opts) };
 }
 const uprightKey = () => { const { viewport, designed } = uprightScreen(); return `${viewport.cols} ${designed.cols} ${designed.rows}`; };
@@ -1485,20 +1499,31 @@ function dropUpright(page) {
 function tidyUpright(page) {
   if (page.upright === true && !ownUpright(page)) dropUpright(page);
 }
-let previewPhones = [], previewDeviceId = '', automaticPreviewDeviceId = '';
-function previewViewport(fallback) {
-  const phone = previewPhones.find(p => p.id === (previewDeviceId || automaticPreviewDeviceId));
-  const v = phone?.viewport ?? { width: fallback.previewW, height: fallback.previewH };
-  // upright: the phone's own screen turned on its side
-  return fallback.upright ? { width: Math.min(v.width, v.height), height: Math.max(v.width, v.height) } : v;
+let previewPhones = [], previewDeviceId = '', automaticPreviewDeviceId = '', layoutDragActive = false;
+function connectedViewport() {
+  return previewPhones.find(p => p.id === (previewDeviceId || automaticPreviewDeviceId))?.viewport;
+}
+
+function layoutPreviewViewport(screen) {
+  const fallback = { width: screen.previewW, height: screen.previewH };
+  const v = connectedViewport();
+  if (!v) return fallback;
+  if (editorScreenId === 'auto') return v;
+  const short = Math.min(v.width, v.height), long = Math.max(v.width, v.height);
+  if (screen.upright) return { width: short, height: long };
+  const designed = gridLib?.designGrid(long, short, { tabletRows: tabletRowsOn() });
+  return designed?.rows === screen.rows ? { width: long, height: short } : fallback;
 }
 
 function syncPreviewDeviceSelectors() {
+  const options = [['', tl('Automatic')], ...previewPhones.map(p => [p.id, p.name || p.model || p.id])];
   for (const select of document.querySelectorAll('.preview-device')) {
-    select.hidden = !previewPhones.length || (select.closest('#stage') && stageMode !== 'live');
+    select.hidden = !previewPhones.length;
     select.setAttribute('aria-label', t('s.phones.title'));
-    select.replaceChildren(h('option', { value: '' }, tl('Automatic')),
-      ...previewPhones.map(p => h('option', { value: p.id }, p.name || p.model || p.id)));
+    if (select.options.length !== options.length || options.some(([id, name], i) =>
+      select.options[i].value !== id || select.options[i].text !== name)) {
+      select.replaceChildren(...options.map(([id, name]) => h('option', { value: id }, name)));
+    }
     select.value = previewDeviceId;
     select.onchange = () => {
       previewDeviceId = select.value;
@@ -1511,7 +1536,11 @@ function syncPreviewViewports() {
   syncPreviewDeviceSelectors();
   // the automatic upright layout depends on the phone it stands for (6 columns on a phone, 12 on a tablet)
   const canvas = $('canvas');
-  if (cfg && gridLib && canvas?.dataset.upright && canvas.dataset.upright !== uprightKey()) renderCanvas();
+  if (cfg && gridLib && canvas?.dataset.screen && (canvas.dataset.screen !== editorScreenKey()
+      || (canvas.dataset.upright && canvas.dataset.upright !== uprightKey()))) {
+    renderCanvas();
+    if (selWidget >= 0) renderInspector();
+  }
   fitPreview();
   fitAppearancePreview();
 }
@@ -1813,8 +1842,6 @@ function setStage(mode) {
   $('canvas').hidden = live;
   $('previewBox').hidden = !live;
   $('pageEditor').classList.toggle('live', live);
-  const device = $('stage').querySelector('.preview-device');
-  device.hidden = !live || !previewPhones.length;
   updateStageText();
   if (live && !previewFrame) {
     previewFrame = h('iframe', { src: '../panel/?preview=1' });
@@ -1862,7 +1889,7 @@ $('uprightReset').onclick = () => {
   dropUpright(p); changed(); renderCanvas(); if (selWidget >= 0) renderInspector();
 };
 for (const b of $('screenSeg').children) b.onclick = () => {
-  if (!EDITOR_SCREENS[b.dataset.screen]) return;
+  if (!isEditorScreen(b.dataset.screen)) return;
   editorScreenId = b.dataset.screen;
   try { localStorage.setItem('pb-editor-screen', editorScreenId); } catch (_) {}
   if (!cfg) { applyEditorScreen(); return; }
@@ -1897,10 +1924,12 @@ function applyEditorScreen() {
   const seg = $('screenSeg');
   if (seg) {
     // Phone and Upright always; the tablet screens with More rows on a tablet
-    const shown = editorScreen() === EDITOR_SCREENS[editorScreenId] ? editorScreenId : 'phone';
+    const shown = editorScreenId === 'auto' ? 'auto' : editorPreset();
     for (const b of seg.children) {
       b.hidden = !tabletRowsOn() && (b.dataset.screen === 'tablet' || b.dataset.screen === 'wide');
       b.classList.toggle('on', b.dataset.screen === shown);
+      b.setAttribute('aria-pressed', String(b.dataset.screen === shown));
+      if (b.dataset.screen === 'auto') b.textContent = tc('Automatic');
       // without the tablet screens the choice is just landscape or upright
       if (b.dataset.screen === 'phone') {
         b.dataset.i18n = tabletRowsOn() ? 's.pages.screen.phone' : 's.pages.screen.landscape';
@@ -1913,7 +1942,7 @@ function applyEditorScreen() {
 }
 
 function fitPreview() {
-  fitPreviewFrame($('previewBox'), previewFrame, previewViewport(editorScreen()));
+  fitPreviewFrame($('previewBox'), previewFrame, layoutPreviewViewport(editorScreen()));
 }
 
 /**
@@ -1933,6 +1962,7 @@ function renderCanvas(plan = null) {
   canvas.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
   canvas.dataset.cols = String(cols);
   canvas.dataset.rows = String(rows);
+  canvas.dataset.screen = editorScreenKey();
   canvas.dataset.upright = auto ? uprightKey() : '';
   canvas.replaceChildren();
   for (let i = 0; i < cols * rows; i++) canvas.appendChild(h('div', { class: 'cell' }));
@@ -2056,11 +2086,15 @@ function startDrag(e, w, i, mode) {
   const onUp = () => {
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    layoutDragActive = false;
     if (moved) { changed(); if (converted) renderCanvas(); renderInspector(); }
     else if (started && plan) renderCanvas(); // nothing changed: back to the automatic layout
   };
+  layoutDragActive = true;
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
 }
 
 let palQuery = '';
@@ -2828,16 +2862,19 @@ async function pairOverWifi() {
 let phonesSeen = [];
 async function loadPhones(renderList = true) {
   try { phonesSeen = await (await fetch('/api/phones')).json(); } catch (_) { return; }
-  previewPhones = phonesSeen.filter(p => p.viewport && Date.now() - p.lastSeen < 45_000);
-  if (!previewPhones.some(p => p.id === previewDeviceId)) previewDeviceId = '';
-  if (!previewPhones.some(p => p.id === automaticPreviewDeviceId))
-    automaticPreviewDeviceId = previewPhones[0]?.id ?? '';
-  syncPreviewViewports();
+  // Hold the editor's grid steady until a widget move or resize ends.
+  if (!layoutDragActive) {
+    previewPhones = phonesSeen.filter(p => p.viewport && Date.now() - p.lastSeen < 45_000);
+    if (!previewPhones.some(p => p.id === previewDeviceId)) previewDeviceId = '';
+    if (!previewPhones.some(p => p.id === automaticPreviewDeviceId))
+      automaticPreviewDeviceId = previewPhones[0]?.id ?? '';
+    syncPreviewViewports();
+  }
   if (renderList) renderPhones();
 }
 
 setInterval(() => {
-  if (stageMode === 'live' || appearancePreviewFrame?.parentElement?.hidden === false) loadPhones(false);
+  if ($('pages').classList.contains('on') || appearancePreviewFrame?.parentElement?.hidden === false) loadPhones(false);
 }, 5000);
 function renderPhones() {
   cfg.phones ??= [];
@@ -4407,7 +4444,7 @@ function appearanceEditor(owner, parents, label, widget = false) {
 
 function fitAppearancePreview() {
   if (appearancePreviewFrame)
-    fitPreviewFrame(appearancePreviewFrame.parentElement, appearancePreviewFrame, previewViewport(EDITOR_SCREENS.phone));
+    fitPreviewFrame(appearancePreviewFrame.parentElement, appearancePreviewFrame, connectedViewport() ?? { width: EDITOR_SCREENS.phone.previewW, height: EDITOR_SCREENS.phone.previewH });
 }
 
 function renderAppearanceSettings() {

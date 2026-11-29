@@ -1,5 +1,65 @@
 const { test, expect } = require('@playwright/test');
 
+test('automatic detects the selected display and manual presets keep the editor and preview in step', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => localStorage.removeItem('pb-editor-screen'));
+  await page.goto('/settings/#pages');
+  const canvas = page.locator('#canvas');
+  await expect(canvas).toHaveAttribute('data-rows', '6');
+  await page.evaluate(async () => {
+    cfg.display.tabletRows = true;
+    window.deviceFixture = [
+      { id: 'tablet', name: 'Tablet', lastSeen: Date.now(), viewport: { width: 1024, height: 768 } },
+      { id: 'phone', name: 'Phone', lastSeen: Date.now(), viewport: { width: 844, height: 390 } },
+    ];
+    const fetchDemo = window.fetch;
+    window.fetch = (input, init) => String(input).endsWith('/api/phones')
+      ? Promise.resolve(Response.json(window.deviceFixture)) : fetchDemo(input, init);
+    await loadPhones(false);
+  });
+  const picker = page.locator('#stage .preview-device');
+  const preview = page.locator('#previewBox iframe');
+  const previewRoot = page.frameLocator('#previewBox iframe').locator('html');
+  const preset = (name) => page.locator(`#screenSeg [data-screen="${name}"]`);
+  await expect(preset('auto')).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvas).toHaveAttribute('data-rows', '10');
+  await picker.selectOption('phone');
+  await expect(canvas).toHaveAttribute('data-rows', '6');
+  await picker.selectOption('');
+  await expect(canvas).toHaveAttribute('data-rows', '10');
+  await page.locator('#stageSeg [data-v="live"]').click();
+  await expect(preview).toHaveCSS('width', '1024px');
+  await expect(previewRoot).toHaveCSS('--pb-rows', '10');
+  await preset('phone').click();
+  await expect(canvas).toHaveAttribute('data-rows', '6');
+  await expect(preview).toHaveCSS('width', '780px');
+  await expect(previewRoot).toHaveCSS('--pb-rows', '6');
+  await preset('wide').click();
+  await expect(canvas).toHaveAttribute('data-rows', '8');
+  await expect(preview).toHaveCSS('width', '1280px');
+  await expect(previewRoot).toHaveCSS('--pb-rows', '8');
+
+  await page.evaluate(async () => {
+    window.deviceFixture[0].viewport = { width: 768, height: 1024 };
+    await loadPhones(false);
+  });
+  await expect(preview).toHaveCSS('width', '1280px');
+  await preset('auto').click();
+  await expect(preview).toHaveCSS('width', '768px');
+  await expect(preview).toHaveCSS('height', '1024px');
+  await expect(canvas).toHaveAttribute('data-cols', '12');
+  await picker.selectOption('phone');
+  await preset('upright').click();
+  await expect(preview).toHaveCSS('width', '390px');
+  await expect(canvas).toHaveAttribute('data-cols', '6');
+
+  await preset('auto').click();
+  await page.evaluate(async () => { window.deviceFixture = []; await loadPhones(false); });
+  await expect(picker).toBeHidden();
+  await expect(preview).toHaveCSS('width', '780px');
+  await expect(canvas).toHaveAttribute('data-rows', '6');
+});
+
 test('both previews follow the connected device, its rotation, and the fallback', async ({ page }) => {
   await page.goto('/settings/#pages');
   await expect(page.locator('#pageTabs .ptab').first()).toBeVisible();
