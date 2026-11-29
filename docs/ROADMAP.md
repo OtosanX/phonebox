@@ -59,8 +59,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **WorkBuddy progress on the phone** ([#852](https://github.com/ersinkoc/phonebox/issues/852), PR
   [#853](https://github.com/ersinkoc/phonebox/pull/853)): task progress, a change summary and a status light, read-only
   from WorkBuddy's own files; task subjects and file names only while session titles are shared.
-- **Gentle Shell sessions** ([#860](https://github.com/ersinkoc/phonebox/issues/860)): read like Pi's from
-  `~/.gentle-shell/agent`, as their own tool with their own switch, off by default.
 - **Grafana values** ([#863](https://github.com/ersinkoc/phonebox/issues/863)): a "Grafana value" widget showing a
   chosen dashboard panel's current value with its unit and threshold colours, read by the agent with a Viewer token
   that never leaves the computer; off until set up, polled only while shown. Firing alerts later, read-only.
@@ -75,6 +73,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
   [#792](https://github.com/ersinkoc/phonebox/pull/792).
 - **A bigger Microphone tile** ([#766](https://github.com/ersinkoc/phonebox/issues/766)): an opt-in layout of the
   Microphone widget with a large mute button and a vertical gain slider; the current look stays the default.
+- **Widgets for one orientation only** ([#897](https://github.com/ersinkoc/phonebox/issues/897)): on top of the
+  upright layout of [#755](https://github.com/ersinkoc/phonebox/issues/755), a widget can be shown in landscape, upright
+  or both (the default), and the open page stays open across a rotation. Older phone apps show such a widget in both.
 - **Rules for pushed values**: a "not updated for N seconds" condition, `>=` / `<=`, and a separate release threshold
   ([#242](https://github.com/ersinkoc/phonebox/issues/242), pull request
   [#245](https://github.com/ersinkoc/phonebox/pull/245), in 0.9.21, did the first two).
