@@ -501,6 +501,10 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     return Results.Ok(new { version = savedVersion.ToString(CultureInfo.InvariantCulture) });
 });
 
+// One fixed keypad key from a Numpad widget with its own control option enabled.
+app.MapPost("/api/widget/{pageId}/{widgetId}/numpad/{key}", (string pageId, string widgetId, string key, HttpRequest req, ConfigStore cfg) =>
+    Results.StatusCode(Numpad.Press(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString(), $"{pageId}/{widgetId}", key, KeySender.SendCombo)));
+
 // Narrow write path for the phone: only the text of a Note widget may be changed.
 // The text travels in the query string: the Android proxy forwards no request body.
 app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widgetId, string? text, string? version, ConfigStore cfg) =>

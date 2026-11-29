@@ -723,6 +723,12 @@
     if (path.startsWith('/api/controls/command/') && method === 'POST') return json(await controlCommand(path.split('/').pop(), q));
     if (path === '/api/state') return json(state(q.has('ev') ? +q.get('ev') : null));
     if (path === '/api/config') return json({ version: cfgVersion(), config: publicConfig(await config()) });
+    if (/^\/api\/widget\/[^/]+\/[^/]+\/numpad\/[^/]+$/.test(path) && method === 'POST') {
+      const [, , , pageId, widgetId, , key] = path.split('/');
+      const widget = panelWidget(await config(), `${decodeURIComponent(pageId)}/${decodeURIComponent(widgetId)}`, 'numpad');
+      if (widget?.options?.control !== true) return new Response(null, { status: 403 });
+      return new Response(null, { status: /^(numlock|numpad([0-9]|divide|multiply|subtract|add|decimal|enter))$/.test(key) ? 200 : 400 });
+    }
     if (path.startsWith('/api/widget/') && path.endsWith('/note') && method === 'POST') {
       const parts = path.split('/');
       const pageId = decodeURIComponent(parts[3]);

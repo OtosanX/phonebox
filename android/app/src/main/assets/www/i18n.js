@@ -14648,6 +14648,35 @@
   for (const [lang, entries] of Object.entries(GUBA_CATALOG)) {
     CATALOG[lang] = { ...CATALOG[lang], ...entries };
   }
+  const NUMPAD_CATALOG = {
+    tr: ['Sayısal tuş takımı', 'Öndeki uygulamaya sayısal tuşları gönder.', 'Num Lock', 'Enter', 'Tuş gönderilemedi'],
+    de: ['Ziffernblock', 'Ziffernblocktasten an die aktive Anwendung senden.', 'Num', 'Eingabe', 'Taste konnte nicht gesendet werden'],
+    fr: ['Pavé numérique', 'Envoyer les touches du pavé numérique à l’application active.', 'Verr. num.', 'Entrée', 'Impossible d’envoyer la touche'],
+    es: ['Teclado numérico', 'Envía las teclas del teclado numérico a la aplicación activa.', 'Bloq Num', 'Intro', 'No se pudo enviar la tecla'],
+    it: ['Tastierino numerico', 'Invia i tasti del tastierino all’applicazione attiva.', 'Bloc Num', 'Invio', 'Impossibile inviare il tasto'],
+    pt: ['Teclado numérico', 'Envia teclas do teclado numérico para a aplicação ativa.', 'Num Lock', 'Enter', 'Não foi possível enviar a tecla'],
+    'pt-BR': ['Teclado numérico', 'Envia teclas do teclado numérico para o aplicativo ativo.', 'Num Lock', 'Enter', 'Não foi possível enviar a tecla'],
+    ro: ['Tastatură numerică', 'Trimite tastele numerice către aplicația activă.', 'Num Lock', 'Enter', 'Tasta nu a putut fi trimisă'],
+    nl: ['Numeriek toetsenblok', 'Stuur toetsen van het numerieke blok naar de actieve toepassing.', 'Num Lock', 'Enter', 'Kan toets niet verzenden'],
+    pl: ['Klawiatura numeryczna', 'Wysyła klawisze numeryczne do aktywnej aplikacji.', 'Num Lock', 'Enter', 'Nie udało się wysłać klawisza'],
+    ru: ['Цифровой блок', 'Отправляет клавиши цифрового блока в активное приложение.', 'Num Lock', 'Ввод', 'Не удалось отправить нажатие'],
+    el: ['Αριθμητικό πληκτρολόγιο', 'Στέλνει πλήκτρα του αριθμητικού πληκτρολογίου στην ενεργή εφαρμογή.', 'Num Lock', 'Enter', 'Δεν ήταν δυνατή η αποστολή του πλήκτρου'],
+    vi: ['Bàn phím số', 'Gửi phím từ bàn phím số đến ứng dụng đang hoạt động.', 'Num Lock', 'Enter', 'Không gửi được phím'],
+    zh: ['数字小键盘', '向当前应用发送数字小键盘按键。', '数字锁定', '回车', '无法发送按键'],
+    ja: ['テンキー', 'アクティブなアプリにテンキーの入力を送ります。', 'Num Lock', 'Enter', 'キーを送信できませんでした'],
+    ko: ['숫자 키패드', '활성 앱에 숫자 키패드 키를 보냅니다.', 'Num Lock', 'Enter', '키를 보낼 수 없습니다'],
+    id: ['Papan tombol angka', 'Kirim tombol papan angka ke aplikasi aktif.', 'Num Lock', 'Enter', 'Tombol tidak dapat dikirim'],
+    th: ['แป้นตัวเลข', 'ส่งปุ่มจากแป้นตัวเลขไปยังแอปที่ใช้งานอยู่', 'Num Lock', 'Enter', 'ส่งปุ่มไม่ได้'],
+    uk: ['Цифрова клавіатура', 'Надсилає клавіші цифрового блока в активну програму.', 'Num Lock', 'Ввід', 'Не вдалося надіслати натискання'],
+    hi: ['संख्यात्मक कीपैड', 'सक्रिय ऐप को संख्यात्मक कीपैड की कुंजियाँ भेजें।', 'Num Lock', 'Enter', 'कुंजी नहीं भेजी जा सकी'],
+    cs: ['Numerická klávesnice', 'Odesílá klávesy numerické klávesnice do aktivní aplikace.', 'Num Lock', 'Enter', 'Klávesu se nepodařilo odeslat'],
+    ar: ['لوحة الأرقام', 'إرسال مفاتيح لوحة الأرقام إلى التطبيق النشط.', 'قفل الأرقام', 'إدخال', 'تعذر إرسال المفتاح'],
+    'zh-Hant': ['數字鍵盤', '將數字鍵盤按鍵傳送至目前的應用程式。', '數字鎖定', '輸入', '無法傳送按鍵'],
+  };
+  for (const [lang, [name, desc, lock, enter, failed]] of Object.entries(NUMPAD_CATALOG)) {
+    CATALOG[lang] = { ...CATALOG[lang], Numpad: name, 'Send keypad keys to the focused application.': desc,
+      'Num Lock': lock, Enter: enter, 'Could not send the key': failed };
+  }
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';

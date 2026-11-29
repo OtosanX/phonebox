@@ -60,7 +60,7 @@ public class KeySenderTests
     [Theory]
     [InlineData("numpad10")]
     [InlineData("numpad")]
-    [InlineData("numlock")]
+    [InlineData("numpadlock")]
     [InlineData("kp_banana")]
     public void UnknownNumpadNamesAreRejected(string spec) => Assert.Throws<ArgumentException>(() => KeySender.Parse(spec));
 

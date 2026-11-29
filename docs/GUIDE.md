@@ -278,6 +278,12 @@ calls `fn` with each update (and `phonebox.data` holds the latest), `phonebox.go
 `phonebox.run('shortcut-id')` runs a shortcut, and `phonebox.run('shortcut-id', 37)` sends it a number, for a key
 that takes one ([Numbers for a shortcut](#numbers-for-a-shortcut)).
 
+### Numpad
+
+Add **Numpad** under **Pages** for a 17-key PC keypad in portrait or landscape. Enable **Send keys to the computer**
+in the widget to send keypad presses to the focused app. On macOS the Num Lock position sends keypad Clear. On Linux
+the keypad uses xdotool on X11 or wtype on supported Wayland compositors. The agent's ydotool fallback cannot send keypad keys.
+
 ### Numbers for a shortcut
 
 A seek bar, a volume slider or a page number needs a number, not just a tap. Give a shortcut a range in its settings

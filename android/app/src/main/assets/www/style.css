@@ -122,6 +122,24 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 /* Charts and playback controls use physical x coordinates; command output keeps its terminal order. */
 [dir="rtl"] :where(canvas, .bar, .times, .track, .deck-meter, .cmd-o, .fh-days) { direction: ltr; unicode-bidi: isolate; }
 .w { position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: size; }
+.w-numpad { display: flex; flex-direction: column; gap: 4px; }
+.np-grid {
+  display: grid; flex: 1; min-height: 0; direction: ltr; gap: 4px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+}
+.np-key {
+  display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text);
+  font-size: 16px; font-size: clamp(12px, min(8cqw, 9cqh), 28px); font-weight: 600;
+  line-height: 1; touch-action: manipulation; cursor: pointer;
+}
+.np-key:active:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.np-key:disabled { opacity: .55; cursor: default; }
+.np-lock, .np-enter { font-size: 11px; font-size: clamp(10px, 5cqw, 16px); overflow-wrap: anywhere; }
+.np-plus, .np-enter { grid-row: span 2; }
+.np-zero { grid-column: span 2; }
+.np-status { font-size: 11px; color: var(--muted); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: clamp(10px, 7cqmin, 20px); }
 
 .w-title { display: flex; align-items: baseline; gap: 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--c, var(--muted)); white-space: nowrap; overflow: hidden; }
