@@ -359,8 +359,16 @@ Double-click the tray icon on Windows (or open <http://127.0.0.1:8765>):
   the corner to resize) and set their options. The widget palette is grouped by category and searchable.
   **Landscape** and **Upright** switch the canvas between the two ways the phone can be held. Upright, a page is
   packed automatically from its landscape layout, as the panel does it; move or resize a widget there and the page
-  gets an upright layout of its own (6 × 12), which a phone or tablet held upright uses as it is. Widgets left off
-  it are listed under the canvas, and **Back to automatic** drops it.
+  gets an upright layout of its own (6 × 12), which a phone or tablet held upright uses as it is. In a custom
+  layout, adding or duplicating a widget places it only on the selected screen. **Leave off landscape** and
+  **Leave off upright** hide a widget on that screen. Use the list below the canvas to put it back. **Remove**
+  deletes the widget from both layouts after confirmation. A widget placed on both shares its options, appearance,
+  and shortcut references. **Back to automatic** replaces a custom upright arrangement after confirmation.
+  **Clear** and **Replace with template** apply to both layouts after confirmation.
+  Pages without a custom upright arrangement continue to use automatic placement. When creating a custom layout,
+  widgets that do not fit are listed below the canvas and remain available to place by hand.
+  **General → Display → Orientation** controls whether the phone stays in landscape or portrait, or switches layouts as
+  its display rotates. Each phone follows its own screen, keeping the current page when it rotates.
   **Live preview** swaps the canvas for the real panel with your unsaved changes and live data.
 - **Rules**: automations, see [Rules](#rules).
 - **Shortcuts**: add, edit, reorder and test keys (label, emoji, colour). A key runs a program, presses a key

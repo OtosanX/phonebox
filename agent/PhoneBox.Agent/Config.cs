@@ -119,10 +119,10 @@ public sealed class AgentConfig
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         pages = PagesFor(deviceId).Select(p => new
         {
-            p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
+            p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright, p.UprightEmpty,
             widgets = (p.Widgets ?? []).Select(w => new
             {
-                w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance, w.Upright,
+                w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance, w.Upright, w.LandscapeHidden,
                 // command widgets: only what the panel shows; the scripts (command, commandUnix, …) stay on this computer
                 options = StackWidgets.PublicOptions(w),
             }),
@@ -152,14 +152,14 @@ public sealed class AgentConfig
             .Select(c => new WidgetConfig { Type = c.Type }))).Any(w => w.Type == "hadash") ? new { url = HaAddress.ForPhone(HomeAssistant.Url), alternatives = HaAddress.Alternatives(HaAddress.ForPhone(HomeAssistant.Url)) } : null,
         // MQTT widget actions: the name, the kind and a slider's range of those an MQTT widget on an enabled page this phone
         // shows lists with its control option on. The topics, payloads, QoS and retain flags stay on this computer
-        mqttActions = MqttActions.ForPhone(Mqtt, PagesFor(deviceId).Where(p => p.Enabled).SelectMany(p => p.Widgets ?? [])
+        mqttActions = MqttActions.ForPhone(Mqtt, PagesFor(deviceId).Where(p => p.Enabled).SelectMany(p => p.LayoutWidgets())
             .SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => c.Enabled).Select(c => new WidgetConfig { Type = c.Type, Options = c.Options })))),
     };
 
 
     /// <summary>Ending processes is allowed when an enabled page has a processes widget that allows it.</summary>
     public IEnumerable<WidgetConfig> Widgets(bool enabledPagesOnly = false) => Pages.Where(p => !enabledPagesOnly || p.Enabled)
-        .SelectMany(p => p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => c.Enabled)
+        .SelectMany(p => enabledPagesOnly ? p.LayoutWidgets() : p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => c.Enabled)
             .Select(c => new WidgetConfig { Type = c.Type, Options = c.Options })));
 
     public bool AllowKill() => Widgets(enabledPagesOnly: true)
@@ -550,6 +550,15 @@ public sealed class PageConfig
     /// upright, the panel packs the landscape page into columns by itself.
     /// </summary>
     public bool? Upright { get; set; }
+    /// <summary>Distinguishes a deliberately empty upright layout from an older page with missing places.</summary>
+    public bool? UprightEmpty { get; set; }
+
+    internal IEnumerable<WidgetConfig> LayoutWidgets()
+    {
+        var widgets = Widgets ?? [];
+        var customUpright = Upright == true && (UprightEmpty == true || widgets.Any(w => w.Upright is not null));
+        return widgets.Where(w => w.LandscapeHidden != true || !customUpright || w.Upright is not null);
+    }
 
     /// <summary>Create the page from this template (templates.json) when it has no widgets yet.</summary>
     public string? Template { get; set; }
@@ -582,13 +591,15 @@ public sealed class WidgetConfig
     public Dictionary<string, JsonElement>? Options { get; set; }
     /// <summary>Its place on the page's own upright layout (<see cref="PageConfig.Upright"/>); null = left off it.</summary>
     public GridPlace? Upright { get; set; }
+    /// <summary>Leave this widget off landscape while keeping its upright place and options.</summary>
+    public bool? LandscapeHidden { get; set; }
 
     public JsonElement? Opt(string key) => Options is not null && Options.TryGetValue(key, out var v) ? v : null;
     public string? Str(string key) => Opt(key) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null;
     public int? Int(string key) => Opt(key) is { ValueKind: JsonValueKind.Number } v && v.TryGetDouble(out var d) ? (int)d : null;
     public bool? Bool(string key) => Opt(key) is { } v ? v.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null } : null;
     public void Set(string key, object? value) => (Options ??= [])[key] = JsonSerializer.SerializeToElement(value);
-    public WidgetConfig Clone() => new() { Id = Id, Type = Type, X = X, Y = Y, W = W, H = H, Appearance = Appearance?.Clone(), Options = Options?.ToDictionary(kv => kv.Key, kv => kv.Value.Clone()), Upright = Upright?.Clone() };
+    public WidgetConfig Clone() => new() { Id = Id, Type = Type, X = X, Y = Y, W = W, H = H, Appearance = Appearance?.Clone(), Options = Options?.ToDictionary(kv => kv.Key, kv => kv.Value.Clone()), Upright = Upright?.Clone(), LandscapeHidden = LandscapeHidden };
 }
 
 /// <summary>A widget's cells on a grid: column, row, width and height.</summary>
@@ -1274,6 +1285,7 @@ public sealed partial class ConfigStore(string path)
                 ? reservedPage : UniqueLayoutId(LayoutId(tpl?.Id ?? p.Title, "page"), pageIds);
             if (!string.IsNullOrWhiteSpace(originalId)) originalIds.TryAdd(originalId, p.Id);
             if (p.Upright != true) p.Upright = null;
+            if (p.Upright != true || p.UprightEmpty != true) p.UprightEmpty = null;
             p.Template = null;
             p.Type = null;
             p.Options = null;
@@ -1285,6 +1297,7 @@ public sealed partial class ConfigStore(string path)
             foreach (var w in supportedWidgets)
             {
                 w.Appearance?.Normalize(widget: true);
+                if (w.LandscapeHidden != true) w.LandscapeHidden = null;
                 var (minW, minH) = Catalog.MinSize(w.Type);
                 w.W = Math.Clamp(w.W, Math.Min(minW, Catalog.Cols), Catalog.Cols);
                 w.H = Math.Clamp(w.H, Math.Min(minH, Catalog.MaxRows), Catalog.MaxRows);
@@ -1306,7 +1319,8 @@ public sealed partial class ConfigStore(string path)
             p.Widgets = widgets;
             // a page whose widgets have no upright place (its widgets replaced from a template, say) has no upright
             // layout of its own: upright, the panel packs it automatically
-            if (p.Upright == true && widgets.All(w => w.Upright is null)) p.Upright = null;
+            if (widgets.Any(w => w.Upright is not null)) p.UprightEmpty = null;
+            else if (p.UprightEmpty != true) p.Upright = null;
             pages.Add(p);
         }
         if (pages.Count > 0 && pages.All(p => !p.Enabled)) pages[0].Enabled = true;

@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { readFile } = require('node:fs/promises');
 
 // A games page drawn on the 12 × 6 landscape grid: a library card above a shortcuts grid across the page.
 const AUTO = { id: 'games', title: 'Games', enabled: true, widgets: [
@@ -107,20 +108,27 @@ test('a widget can be left off the upright layout, put back, and the page set ba
   await page.locator('#inspector button', { hasText: 'Leave off upright' }).click();
   expect(await saved(page)).toEqual({ upright: true, places: [null, { x: 0, y: 4, w: 6, h: 8 }] });
 
+  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#uprightReset').click();
   expect(await saved(page)).toEqual({ upright: null, places: [null, null] });
   await expect(page.locator('#canvas')).toHaveClass(/\bauto\b/);
 });
 
-test('a widget added while editing upright gets a place on both layouts', async ({ page }) => {
+test('a widget added while editing upright starts on that layout only', async ({ page }) => {
   await openUpright(page, [OWN]);
   await page.locator('#palSearch').fill('sticky note');
   await page.locator('#palette .pal').first().click();
-  const added = await page.evaluate(() => { const w = cfg.pages[0].widgets.at(-1); return { x: w.x, y: w.y, w: w.w, h: w.h, upright: w.upright }; });
-  expect(added.y + added.h).toBeLessThanOrEqual(18);
+  const added = await page.evaluate(() => cfg.pages[0].widgets.at(-1));
+  expect(added.landscapeHidden).toBe(true);
   expect(added.upright).toBeTruthy();
   expect(added.upright.x + added.upright.w).toBeLessThanOrEqual(6);
   expect(added.upright.y + added.upright.h).toBeLessThanOrEqual(12);
+  await page.locator('#screenSeg [data-screen="phone"]').click();
+  await expect(page.locator('#canvas .wb')).toHaveCount(2);
+  await expect(page.locator('#uprightOff button')).toHaveCount(1);
+  await page.locator('#uprightOff button').click();
+  await expect(page.locator('#canvas .wb')).toHaveCount(3);
+  expect(await page.evaluate(() => cfg.pages[0].widgets.at(-1).upright)).toEqual(added.upright);
 });
 
 test('without the tablet screens the editor offers Landscape and Upright', async ({ page }) => {
@@ -263,6 +271,7 @@ test('Replace widgets from a template and Clear drop the page\'s own upright lay
   await openUpright(page, [OWN]);
   await expect(page.locator('#uprightReset')).toBeVisible();
   await page.locator('#peHead button', { hasText: 'Replace' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#modalBody .tpl').nth(1).click();
   const replaced = await saved(page);
   expect(replaced.upright).toBeNull();
@@ -275,28 +284,150 @@ test('Replace widgets from a template and Clear drop the page\'s own upright lay
 
   // give it a layout of its own again, then clear the page
   await page.evaluate(() => { const p = cfg.pages[0]; p.upright = true; p.widgets[0].upright = { x: 0, y: 0, w: 2, h: 2 }; });
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.locator('#peHead button', { hasText: 'Clear' }).click();
+  expect((await saved(page)).upright).toBe(true);
+  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#peHead button', { hasText: 'Clear' }).click();
   expect(await saved(page)).toEqual({ upright: null, places: [] });
 });
 
-test('a widget added in the automatic upright view with tablet rows off stays on the landscape rows', async ({ page }) => {
-  // a full landscape page: no room left on rows 0-5
+test('adding in the automatic upright view starts a custom layout without needing landscape space', async ({ page }) => {
+  // Two full-width widgets occupy all landscape rows.
   await page.setViewportSize({ width: 1280, height: 900 });
   await seedWith(page, [note('A', 0, 0, 12, 3), note('B', 0, 3, 12, 3)], false);
   await page.goto('/settings/#pages');
+  // Leave a portrait space before adding; the landscape grid remains full.
+  await page.locator('#canvas .wb').last().click();
+  await page.getByRole('button', { name: 'Leave off upright' }).click();
   await page.locator('#palSearch').fill('sticky note');
   await page.locator('#palette .pal').first().click();
-  // refused rather than put on row 6 or below, which a phone in landscape never shows
-  expect(await page.evaluate(() => cfg.pages[0].widgets.length)).toBe(2);
+  expect(await page.evaluate(() => cfg.pages[0].widgets.map((w) => w.landscapeHidden || false))).toEqual([false, false, true]);
 
   await seedWith(page, [note('A', 0, 0, 12, 3)], false);
   await page.goto('/settings/#pages');
   await page.locator('#palSearch').fill('sticky note');
   await page.locator('#palette .pal').first().click();
   const added = await page.evaluate(() => cfg.pages[0].widgets.at(-1));
-  expect(added.y + added.h).toBeLessThanOrEqual(6);
-  // the page keeps its automatic upright layout, which packs the new widget by itself
-  expect(added.upright).toBeUndefined();
-  expect((await saved(page)).upright).toBeNull();
+  expect(added.landscapeHidden).toBe(true);
+  expect(added.upright).toBeTruthy();
+  expect((await saved(page)).upright).toBe(true);
   await expect(page.locator('#canvas .wb')).toHaveCount(2);
+});
+
+test('landscape membership and size edits preserve the custom upright arrangement across saves', async ({ page }) => {
+  await openUpright(page, [OWN]);
+  await page.locator('#screenSeg [data-screen="phone"]').click();
+  await page.locator('#canvas .wb[data-i="1"]').click();
+  await page.getByRole('button', { name: 'Leave off landscape' }).click();
+  await expect(page.locator('#canvas .wb')).toHaveCount(1);
+  await expect(page.locator('#uprightOff')).toContainText('Not on the landscape screen');
+  await page.locator('#canvas .wb[data-i="0"]').click();
+  const fields = page.locator('#inspector input[type="number"]');
+  const width = fields.nth((await fields.count()) - 2);
+  await width.fill('6');
+  await width.dispatchEvent('change');
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  await page.reload();
+  await expect(page.locator('#canvas .wb')).toHaveCount(1);
+  expect(await page.evaluate(() => cfg.pages[0].widgets.map((w) => [w.w, w.landscapeHidden || false]))).toEqual([[6, false], [12, true]]);
+  await page.locator('#screenSeg [data-screen="upright"]').click();
+  await expect(page.locator('#canvas .wb[data-i="1"]')).toHaveCSS('grid-area', '5 / 1 / span 8 / span 6');
+});
+
+test('leaving the last upright widget off stays empty, and reset can be canceled', async ({ page }) => {
+  await openUpright(page, [OWN]);
+  await page.locator('#canvas .wb').click();
+  await page.getByRole('button', { name: 'Leave off upright' }).click();
+  await expect(page.locator('#canvas .wb')).toHaveCount(0);
+  await expect(page.locator('#uprightOff button')).toHaveCount(2);
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.locator('#uprightReset').click();
+  await expect(page.locator('#canvas .wb')).toHaveCount(0);
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.goto('/panel/');
+  await expect(page.locator('.page[data-id="games"] .grid')).toBeAttached();
+  await expect(page.locator('.w-note')).toHaveCount(0);
+  await page.setViewportSize({ width: 800, height: 400 });
+  await expect(page.locator('.w-note')).toHaveCount(2);
+});
+
+test('two displays select their own layout and rotating preserves the selected page without shortcut requests', async ({ page, context }) => {
+  const pages = [AUTO, { ...OWN, id: 'other', widgets: OWN.widgets.map((w, i) =>
+    ({ ...w, landscapeHidden: i === 1 })) }];
+  await seed(page, pages);
+  const other = await context.newPage();
+  await page.setViewportSize({ width: 800, height: 400 });
+  await other.setViewportSize({ width: 400, height: 800 });
+  let writes = 0;
+  for (const panel of [page, other]) {
+    panel.on('request', (r) => { if (r.method() === 'POST' && /\/agent\/api\/run\//.test(r.url())) writes++; });
+    await panel.goto('/panel/');
+    await expect(panel.locator('.page[data-id="other"]')).toBeAttached();
+    await panel.evaluate(async () => (await import('/panel/main.js')).goPage(1, true));
+  }
+  const landscape = page.locator('.page[data-id="other"]');
+  const upright = other.locator('.page[data-id="other"]');
+  await expect(landscape.locator('.w-note')).toHaveText('Library');
+  await expect(upright.locator('.w-note')).toHaveText('Shortcuts');
+  for (const size of [{ width: 400, height: 800 }, { width: 800, height: 400 }, { width: 400, height: 800 }]) {
+    await page.setViewportSize(size);
+    await expect(landscape.locator('.w-note')).toHaveText(size.width > size.height ? 'Library' : 'Shortcuts');
+    expect(await page.evaluate(async () => (await import('/panel/main.js')).curPage)).toBe(1);
+    await expect(upright.locator('.w-note')).toHaveText('Shortcuts');
+  }
+  expect(writes).toBe(0);
+});
+
+test('the Android bridge still receives each saved orientation preference', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Android = { setOrientation: (_key, value) => { window.requestedOrientation = value; } };
+  });
+  const mixed = { ...OWN, widgets: OWN.widgets.map((w, i) => ({ ...w, landscapeHidden: i === 1 })) };
+  for (const [mode, width, height, visible] of [
+    ['portrait', 400, 800, 'Shortcuts'],
+    ['landscape', 800, 400, 'Library'],
+    ['auto', 400, 800, 'Shortcuts'],
+  ]) {
+    await seed(page, [mixed]);
+    await page.evaluate((orientation) => {
+      const key = 'pb-demo-config';
+      const config = JSON.parse(localStorage.getItem(key));
+      config.display.orientation = orientation;
+      localStorage.setItem(key, JSON.stringify(config));
+    }, mode);
+    await page.setViewportSize({ width, height });
+    await page.goto('/panel/');
+    await expect.poll(() => page.evaluate(() => window.requestedOrientation)).toBe(mode);
+    await expect(page.locator('.w-note')).toHaveText(visible);
+  }
+});
+
+test('page export and import keep both arrangements and live preview uses the selected layout', async ({ page }) => {
+  const mixed = { ...OWN, widgets: OWN.widgets.map((w, i) => ({ ...w, landscapeHidden: i === 1 })) };
+  await openUpright(page, [AUTO, mixed]);
+  const sidebar = page.locator('#pageTabs');
+  const download = page.waitForEvent('download');
+  await sidebar.getByRole('button', { name: 'Export', exact: true }).click();
+  const file = await (await download).path();
+  const exported = JSON.parse(await readFile(file, 'utf8'));
+  expect(exported.pages[1].widgets[1]).toMatchObject({ landscapeHidden: true, upright: { x: 0, y: 4, w: 6, h: 8 } });
+
+  const chooser = page.waitForEvent('filechooser');
+  await sidebar.getByRole('button', { name: 'Import', exact: true }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await (await chooser).setFiles({ name: 'pages.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exported)) });
+  await expect(page.locator('#save')).toBeEnabled();
+  expect(await page.evaluate(() => cfg.pages[1].widgets[1].upright)).toEqual(mixed.widgets[1].upright);
+  expect(await page.evaluate(() => cfg.pages[1].widgets[1].landscapeHidden)).toBe(true);
+
+  await sidebar.getByText('Games', { exact: true }).last().click();
+  const preview = page.frameLocator('#previewBox iframe').locator('.page').filter({ hasText: /Library|Shortcuts/ });
+  await page.locator('#stageSeg [data-v="live"]').click();
+  await expect(preview.last().locator('.w-note')).toHaveText('Shortcuts');
+  await page.locator('#screenSeg [data-screen="phone"]').click();
+  await expect(preview.last().locator('.w-note')).toHaveText('Library');
 });

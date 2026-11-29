@@ -9,7 +9,7 @@ public static class PanelWidgets
     /// is no fallback to another widget, so each widget's own options decide.
     /// </summary>
     public static WidgetConfig? Find(AgentConfig c, string? deviceId, string? key, string type) => string.IsNullOrEmpty(key) ? null
-        : c.PagesFor(deviceId).Where(p => p.Enabled).SelectMany(p => (p.Widgets ?? []).SelectMany(w =>
+        : c.PagesFor(deviceId).Where(p => p.Enabled).SelectMany(p => p.LayoutWidgets().SelectMany(w =>
                 new[] { (Key: p.Id + "/" + w.Id, W: w) }.Concat(StackWidgets.Children(w).Where(ch => ch.Enabled)
                     .Select(ch => (Key: p.Id + "/" + w.Id + ":" + ch.Id, W: new WidgetConfig { Id = ch.Id, Type = ch.Type, Options = ch.Options })))))
             .FirstOrDefault(x => x.W.Type == type && x.Key == key).W;

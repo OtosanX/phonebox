@@ -824,7 +824,7 @@ nav a.on::before { color: var(--accent); }
           <span class="hint" data-i18n="s.display.wallpaperHint">A JPEG, PNG or WEBP picture (up to 4 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.</span></div>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.orientation">Orientation</label>
           <select data-bind="display.orientation"><option value="landscape" data-i18n="s.display.orientation.landscape">Landscape</option><option value="portrait" data-i18n="s.display.orientation.portrait">Portrait</option><option value="auto" data-i18n="s.display.orientation.auto">Follow the phone</option></select>
-          <span class="hint" data-i18n="s.display.orientationHint">You design pages in landscape; in portrait the panel arranges the widgets by itself, top to bottom. Tablets use the same pages, just bigger.</span></div>
+          <span class="hint" data-i18n="s.display.orientationHint">Choose how the display rotates. Edit the landscape and upright layouts under Pages.</span></div>
         <label class="check"><input type="checkbox" data-bind="display.tabletRows" id="tabletRowsOpt"> <span data-i18n="s.display.tabletRows">More rows on a tablet</span></label>
         <span class="hint" style="display:block;margin:-4px 0 10px" data-i18n="s.display.tabletRowsHint">A landscape tablet keeps the 12 columns and gets more rows (about 8 to 10, from its screen), so a page holds more widgets; upright, it packs 12 across. Widgets below the top 6 rows show only on a tablet: a phone leaves them out without a sign. Update the PhoneBox app on the tablet first, as an older app squeezes those widgets onto extra rows.</span>
         <div class="field" style="max-width:420px"><label for="weekStart" data-i18n="s.display.weekStart">First day of the week</label>
@@ -1421,14 +1421,14 @@ const editorScreen = () => EDITOR_SCREENS[editorScreenId === 'upright' || tablet
 const uprightOn = () => editorScreen().upright === true;
 // The cells a widget takes on the screen being edited: its own x/y/w/h, or its place on the page's upright layout
 // (null when it is left off that layout).
-const place = (w) => (uprightOn() ? w.upright || null : w);
+const place = (w) => uprightOn() ? w.upright || null : gridLib.landscapePlace(w);
 
 // The panel's grid rules (grid.js, served next to the panel), loaded before the first render: the editor's
 // automatic Upright view is the panel's own packing, not a copy of it.
 let gridLib = null;
 // A page has its own upright layout when it says so and at least one known widget has a place on it, as on the panel. Otherwise the panel
 // packs it automatically (main.js buildLayout), so the editor shows that too.
-const ownUpright = (page) => page?.upright === true && (page.widgets || []).some((w) => catalog.widgets.some((cw) => cw.type === w.type) && gridLib.uprightPlace(w));
+const ownUpright = (page) => gridLib.hasUprightLayout(page, (w) => catalog.widgets.some((cw) => cw.type === w.type));
 // The upright screen the editor stands for: the preview phone (or an 800 × 1280 tablet) held upright.
 function uprightScreen() {
   const v = previewViewport(EDITOR_SCREENS.upright), opts = { tabletRows: tabletRowsOn() };
@@ -1464,21 +1464,25 @@ function uprightPlan(page) {
 function applyUpright(page, plan) {
   for (const w of page.widgets || []) { const at = plan.get(w); if (at) w.upright = at; else delete w.upright; }
   page.upright = true;
+  tidyUpright(page);
 }
 function dropUpright(page) {
   delete page.upright;
+  delete page.uprightEmpty;
   for (const w of page.widgets || []) delete w.upright;
 }
-/** After a widget left the upright layout or the page: with no widget on it, the page goes back to automatic. */
+/** An explicitly edited layout can be empty without re-enabling automatic packing. */
 function tidyUpright(page) {
-  if (page.upright === true && !ownUpright(page)) dropUpright(page);
+  if (page.upright === true && !page.widgets.some((w) => gridLib.uprightPlace(w))) page.uprightEmpty = true;
+  else delete page.uprightEmpty;
 }
 let previewPhones = [], previewDeviceId = '', automaticPreviewDeviceId = '';
-function previewViewport(fallback) {
+function previewViewport(fallback, matchScreen = true) {
   const phone = previewPhones.find(p => p.id === (previewDeviceId || automaticPreviewDeviceId));
   const v = phone?.viewport ?? { width: fallback.previewW, height: fallback.previewH };
-  // upright: the phone's own screen turned on its side
-  return fallback.upright ? { width: Math.min(v.width, v.height), height: Math.max(v.width, v.height) } : v;
+  if (!matchScreen) return v;
+  const short = Math.min(v.width, v.height), long = Math.max(v.width, v.height);
+  return fallback.upright ? { width: short, height: long } : { width: long, height: short };
 }
 
 function syncPreviewDeviceSelectors() {
@@ -1651,23 +1655,14 @@ function uprightSpot(page, ww, hh, minW, minH, at = (o) => gridLib.uprightPlace(
   const cols = EDITOR_SCREENS.upright.cols, rows = EDITOR_SCREENS.upright.rows, size = gridLib.portraitSize({ w: ww, h: hh }, cols);
   return freeSpot(page, size.w, size.h, minW, minH, cols, rows, at);
 }
-/**
- * A spot for a new or copied widget on both layouts: the landscape page (the screen being edited, or the landscape
- * page while upright is) and, on a page with its own upright layout, that one too (left off it when it is full). On
- * an automatic upright layout the packing places it by itself.
- */
+/** Arrange a new widget on the selected layout. Upright-only widgets keep valid legacy coordinates. */
 function newWidgetSpot(page, ww, hh, minW, minH) {
-  let spot;
-  if (!uprightOn()) spot = freeSpot(page, ww, hh, minW, minH);
-  else {
-    // the landscape rows every screen shows first; rows below them only when a tablet shows them (More rows on a
-    // tablet), since a phone in landscape never would
-    const land = (o) => o, cols = catalog.cols || 12;
-    spot = freeSpot(page, ww, hh, minW, minH, cols, catalog.rows || 6, land)
-      || (tabletRowsOn() ? freeSpot(page, ww, hh, minW, minH, cols, catalog.maxRows || 18, land) : null);
-  }
-  if (spot && ownUpright(page)) spot.upright = uprightSpot(page, ww, hh, minW, minH);
-  return spot;
+  if (!uprightOn()) return freeSpot(page, ww, hh, minW, minH);
+  const start = ownUpright(page) ? null : uprightPlan(page);
+  const upright = uprightSpot(page, ww, hh, minW, minH, start ? (w) => start.get(w) : undefined);
+  if (!upright) return null;
+  if (start) applyUpright(page, start);
+  return { x: 0, y: 0, w: ww, h: hh, landscapeHidden: true, upright };
 }
 
 // Widgets that arrive through Apply JSON or an imported page file can lack a grid position. Without one a drag
@@ -1680,6 +1675,7 @@ function fitPages(pages) {
     p.widgets = (Array.isArray(p.widgets) ? p.widgets : []).filter((w) => w && typeof w === 'object' && !Array.isArray(w) && typeof w.type === 'string');
     for (const w of p.widgets) {
       if (typeof w.id !== 'string') w.id = '';
+      if (w.landscapeHidden !== true) delete w.landscapeHidden;
       const d = widgetDef(w.type);
       const cols = catalog.cols || 12, rows = catalog.maxRows || 18;
       w.w = gridNum(w.w, Math.min(d.minW, cols), cols, d.w);
@@ -1693,8 +1689,9 @@ function fitPages(pages) {
         u.x = gridNum(u.x, 0, uc - u.w, 0); u.y = gridNum(u.y, 0, ur - u.h, 0);
       }
     }
-    // like the panel, a page whose widgets have no upright place is arranged automatically upright
-    if (p.upright !== true || !p.widgets.some((w) => w.upright)) delete p.upright;
+    const placed = p.widgets.some((w) => w.upright);
+    if (p.upright !== true || placed || p.uprightEmpty !== true) delete p.uprightEmpty;
+    if (p.upright !== true || (!placed && !p.uprightEmpty)) delete p.upright;
   }
   return list;
 }
@@ -1753,7 +1750,10 @@ function renderPageEditor() {
         h('button', { class: 'btn sm', onclick: () => openTemplates(selPage) }, t('s.js.replaceTpl')),
         h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.id = ''; c.title += t('s.js.dupPageSuffix'); cfg.pages.splice(selPage + 1, 0, c); selPage++; renderPages(); changed(); } }, t('s.js.dupPage')),
         h('button', { class: 'btn sm', title: t('s.js.exportPageHint'), onclick: () => exportPages([p], 'phonebox-page-' + (p.id || 'page')) }, t('s.js.exportPage')),
-        h('button', { class: 'btn sm', onclick: () => { p.widgets = []; dropUpright(p); selWidget = -1; renderPageEditor(); changed(); } }, t('s.js.clear')),
+        h('button', { class: 'btn sm', onclick: () => {
+          if (p.widgets.length && !confirm(t('s.js.replaceBothLayoutsConfirm'))) return;
+          p.widgets = []; dropUpright(p); selWidget = -1; renderPageEditor(); changed();
+        } }, t('s.js.clear')),
         h('span', { class: 'spacer' }),
         h('button', { class: 'btn sm' + (isHome(p) ? ' on' : ''), title: t('s.js.homePageHint'),
           onclick: () => { if (!p.id) { toast(t('s.js.saveFirstForId'), true); return; } cfg.display.homePage = p.id; renderPageEditor(); changed(); } },
@@ -1846,7 +1846,7 @@ for (const b of $('stageSeg').children) b.onclick = () => setStage(b.dataset.v);
 $('tabletRowsOpt')?.addEventListener('change', () => { if (cfg) { renderCanvas(); if (selWidget >= 0) renderInspector(); } });
 $('uprightReset').onclick = () => {
   const p = cfg && curPage();
-  if (!p) return;
+  if (!p || !confirm(t('s.pages.uprightResetConfirm'))) return;
   dropUpright(p); changed(); renderCanvas(); if (selWidget >= 0) renderInspector();
 };
 for (const b of $('screenSeg').children) b.onclick = () => {
@@ -1889,6 +1889,7 @@ function applyEditorScreen() {
     for (const b of seg.children) {
       b.hidden = !tabletRowsOn() && (b.dataset.screen === 'tablet' || b.dataset.screen === 'wide');
       b.classList.toggle('on', b.dataset.screen === shown);
+      b.setAttribute('aria-pressed', String(b.dataset.screen === shown));
       // without the tablet screens the choice is just landscape or upright
       if (b.dataset.screen === 'phone') {
         b.dataset.i18n = tabletRowsOn() ? 's.pages.screen.phone' : 's.pages.screen.landscape';
@@ -1929,7 +1930,7 @@ function renderCanvas(plan = null) {
   canvas.classList.toggle('auto', upright && !own);
   p.widgets.forEach((w, i) => {
     const at = pos ? pos.get(w) : place(w);
-    if (!at) { if (upright) left.push(i); return; }
+    if (!at) { left.push(i); return; }
     if (at.x >= cols || at.y >= rows) { hidden++; return; }
     const ww = Math.min(at.w, cols - at.x), hh = Math.min(at.h, rows - at.y);
     const d = widgetDef(w.type);
@@ -1976,14 +1977,18 @@ function renderCanvas(plan = null) {
   // screen does not have. A tap puts one in the first free spot of the page's own layout, starting it if needed.
   const off = $('uprightOff');
   off.hidden = !left.length;
-  off.replaceChildren(...(left.length ? [h('span', { class: 'hint' }, t('s.pages.uprightLeftOff')), ...left.map((i) => {
+  off.replaceChildren(...(left.length ? [h('span', { class: 'hint' }, t(upright ? 's.pages.uprightLeftOff' : 's.pages.landscapeLeftOff')), ...left.map((i) => {
     const w = p.widgets[i], d = widgetDef(w.type);
     return h('button', { class: 'btn sm', onclick: () => {
-      const start = ownUpright(p) ? null : uprightPlan(p);
-      const spot = uprightSpot(p, w.w, w.h, d.minW, d.minH, start ? (o) => start.get(o) || null : undefined);
+      const start = upright && !ownUpright(p) ? uprightPlan(p) : null;
+      const spot = upright
+        ? uprightSpot(p, w.w, w.h, d.minW, d.minH, start ? (o) => start.get(o) || null : undefined)
+        : freeSpot(p, w.w, w.h, d.minW, d.minH);
       if (!spot) { toast(t('s.js.noFreeSpace'), true); return; }
       if (start) applyUpright(p, start);
-      w.upright = spot; selWidget = i; changed(); renderCanvas(); renderInspector();
+      if (upright) w.upright = spot;
+      else { Object.assign(w, spot); delete w.landscapeHidden; }
+      tidyUpright(p); selWidget = i; changed(); renderCanvas(); renderInspector();
     } }, rich(`${d.icon} ${d.name}`));
   })] : []));
 }
@@ -2075,8 +2080,8 @@ function addWidget(d) {
   const p = curPage();
   const spot = newWidgetSpot(p, d.w, d.h, d.minW, d.minH);
   if (!spot) { toast(t('s.js.noFreeSpace'), true); return; }
-  if (!spot.upright) delete spot.upright;
   p.widgets.push({ id: '', type: d.type, ...spot, options: defaultOptions(d.type) });
+  tidyUpright(p);
   selWidget = p.widgets.length - 1;
   renderCanvas(); renderInspector(); renderTabsOnly(); changed();
   $('pageTabs').querySelectorAll('.pt-n')[selPage].textContent = p.widgets.length;
@@ -2110,21 +2115,28 @@ function renderInspector() {
     h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } },
       h('h3', { style: { margin: 0 } }, rich(`${d.icon} ${d.name}`)),
       h('div', { class: 'row', style: { gap: '6px' } },
-        ...(uprightOn() && at ? [h('button', { class: 'btn sm', title: t('s.js.leaveOffUprightHint'), onclick: () => {
-          const start = autoPlan();
-          if (start) applyUpright(p, start);
-          delete w.upright;
-          tidyUpright(p); // the last widget off: the page is arranged automatically again
+        ...(at ? [h('button', { class: 'btn sm', onclick: () => {
+          if (uprightOn()) {
+            const start = autoPlan();
+            if (start) applyUpright(p, start);
+            delete w.upright;
+          } else w.landscapeHidden = true;
+          tidyUpright(p);
+          selWidget = -1;
           renderCanvas(); renderInspector(); changed();
-        } }, t('s.js.leaveOffUpright'))] : []),
+        } }, t(uprightOn() ? 's.js.leaveOffUpright' : 's.js.leaveOffLandscape'))] : []),
         h('button', { class: 'btn sm', onclick: () => {
           const spot = newWidgetSpot(p, w.w, w.h, d.minW, d.minH);
           if (!spot) { toast(t('s.js.noFreeSpaceCopy'), true); return; }
           const copy = { ...JSON.parse(JSON.stringify(w)), id: '', ...spot };
           if (!spot.upright) delete copy.upright;
-          p.widgets.push(copy); selWidget = p.widgets.length - 1; renderCanvas(); renderInspector(); changed();
+          if (!spot.landscapeHidden) delete copy.landscapeHidden;
+          p.widgets.push(copy); tidyUpright(p); selWidget = p.widgets.length - 1; renderCanvas(); renderInspector(); changed();
         } }, t('s.js.dup')),
-        h('button', { class: 'btn sm danger', onclick: () => { p.widgets.splice(selWidget, 1); tidyUpright(p); selWidget = -1; renderCanvas(); renderInspector(); changed(); } }, t('s.js.remove')))),
+        h('button', { class: 'btn sm danger', onclick: () => {
+          if (!confirm(t('s.js.removeBothLayoutsConfirm'))) return;
+          p.widgets.splice(selWidget, 1); tidyUpright(p); selWidget = -1; renderCanvas(); renderInspector(); changed();
+        } }, t('s.js.remove')))),
     h('p', { class: 'hint', style: { margin: '0 0 12px' } }, d.desc),
     ...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
     appearanceEditor(w, () => [cfg.display?.appearance, p.appearance], t('s.js.widgetAppearance'), true),
@@ -2734,14 +2746,15 @@ function miniMap(widgets) {
 }
 
 function openTemplates(index) {
-  const pick = (t) => {
-    const widgets = JSON.parse(JSON.stringify(t ? t.widgets : []));
+  const pick = (template) => {
+    const widgets = JSON.parse(JSON.stringify(template ? template.widgets : []));
     // a template lists only what differs from the defaults; the rest is written out like for a widget added by hand
     for (const w of widgets) w.options = { ...defaultOptions(w.type), ...(w.options || {}) };
     if (index == null) {
-      cfg.pages.push({ id: '', title: t ? t.title : 'New page', icon: t ? t.icon : '◻', enabled: true, widgets });
+      cfg.pages.push({ id: '', title: template ? template.title : 'New page', icon: template ? template.icon : '◻', enabled: true, widgets });
       selPage = cfg.pages.length - 1;
     } else {
+      if (cfg.pages[index].widgets.length && !confirm(t('s.js.replaceBothLayoutsConfirm'))) return;
       // the new widgets have no upright places: the page goes back to the automatic upright layout
       cfg.pages[index].widgets = widgets;
       dropUpright(cfg.pages[index]);
@@ -4396,7 +4409,7 @@ function appearanceEditor(owner, parents, label, widget = false) {
 
 function fitAppearancePreview() {
   if (appearancePreviewFrame)
-    fitPreviewFrame(appearancePreviewFrame.parentElement, appearancePreviewFrame, previewViewport(EDITOR_SCREENS.phone));
+    fitPreviewFrame(appearancePreviewFrame.parentElement, appearancePreviewFrame, previewViewport(EDITOR_SCREENS.phone, false));
 }
 
 function renderAppearanceSettings() {

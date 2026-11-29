@@ -5,6 +5,63 @@ using Xunit;
 /// <summary>A page's own upright layout (Settings › Pages › Upright): what the agent keeps and what the phone gets.</summary>
 public class UprightLayoutTests
 {
+    [Theory]
+    [InlineData("landscape")]
+    [InlineData("portrait")]
+    [InlineData("auto")]
+    public void OlderLayoutsKeepPositionsAndReferencesOnRepeatedLoads(string orientation)
+    {
+        var json = """
+            {"display":{"orientation":"MODE"}, "shortcuts":[{"id":"launch","label":"Launch","key":"ctrl+l"}],
+             "pages":[{"id":"home","title":"Home","widgets":[
+                 {"id":"launcher","type":"button","x":2,"y":1,"w":3,"h":2,"options":{"id":"launch"}},
+                 {"id":"custom","type":"html","x":5,"y":1,"w":4,"h":2,"options":{"html":"<p>Widget</p>"}}
+             ]},{"id":"other","title":"Other","widgets":[{"id":"clock","type":"clock","x":0,"y":0,"w":4,"h":2}]}]}
+            """.Replace("MODE", orientation);
+        var first = Load(json);
+        var saved = JsonSerializer.Serialize(first, ConfigStore.WriteOpts);
+        var second = Load(saved);
+        Assert.Equal(orientation, second.Display.Orientation);
+        Assert.Equal(["home", "other"], second.Pages.Select(p => p.Id));
+        var widgets = second.Pages[0].Widgets!;
+        var button = widgets.Single(w => w.Id == "launcher");
+        Assert.Equal((2, 1, 3, 2), (button.X, button.Y, button.W, button.H));
+        Assert.Equal("launch", button.Str("id"));
+        Assert.Equal("<p>Widget</p>", widgets.Single(w => w.Id == "custom").Str("html"));
+        Assert.Null(second.Pages[0].Upright);
+        Assert.All(widgets, w => Assert.Null(w.LandscapeHidden));
+        Assert.Equal(saved, JsonSerializer.Serialize(second, ConfigStore.WriteOpts));
+    }
+
+    [Fact]
+    public void OrientationMembershipRoundTripsAndHiddenWidgetsCannotAct()
+    {
+        var original = Load("""
+            {"pages":[{"id":"work","title":"Work","upright":true,"widgets":[
+                 {"id":"upright","type":"app-console","x":0,"y":0,"w":6,"h":4,"landscapeHidden":true,
+                  "upright":{"x":0,"y":4,"w":6,"h":4},"options":{"control":true}},
+                 {"id":"landscape","type":"app-console","x":6,"y":0,"w":6,"h":4},
+                 {"id":"neither","type":"app-console","x":0,"y":0,"w":6,"h":4,"landscapeHidden":true}
+             ]},{"id":"empty","title":"Empty upright","upright":true,"uprightEmpty":true,"widgets":[
+                 {"id":"clock","type":"clock","x":0,"y":0,"w":4,"h":2}
+             ]}]}
+            """);
+        var config = Load(JsonSerializer.Serialize(original, ConfigStore.WriteOpts));
+        var upright = config.Pages[0].Widgets![0];
+        Assert.True(upright.LandscapeHidden);
+        Assert.True(upright.Clone().LandscapeHidden);
+        Assert.Equal(4, upright.Upright!.Y);
+        Assert.Equal(0, upright.Y);
+        Assert.True(config.Pages[1].UprightEmpty);
+        Assert.NotNull(PanelWidgets.Find(config, null, "work/upright", "app-console"));
+        Assert.NotNull(PanelWidgets.Find(config, null, "work/landscape", "app-console"));
+        Assert.Null(PanelWidgets.Find(config, null, "work/neither", "app-console"));
+        Assert.DoesNotContain(config.Widgets(enabledPagesOnly: true), w => w.Id == "neither");
+        var pages = JsonSerializer.SerializeToElement(config.ToPublic(), ConfigStore.WriteOpts).GetProperty("pages");
+        Assert.True(pages[0].GetProperty("widgets")[0].GetProperty("landscapeHidden").GetBoolean());
+        Assert.True(pages[1].GetProperty("uprightEmpty").GetBoolean());
+    }
+
     private static AgentConfig Load(string json)
     {
         var path = Path.Combine(Path.GetTempPath(), $"phonebox-upright-{Guid.NewGuid():N}.json");

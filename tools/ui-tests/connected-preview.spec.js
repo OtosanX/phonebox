@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-test('both previews follow the connected device, its rotation, and the fallback', async ({ page }) => {
+test('both previews use the connected device size, and layout preview follows the editor screen', async ({ page }) => {
   await page.goto('/settings/#pages');
   await expect(page.locator('#pageTabs .ptab').first()).toBeVisible();
   await page.evaluate(async () => {
@@ -28,7 +28,11 @@ test('both previews follow the connected device, its rotation, and the fallback'
     window.previewFixture[1].viewport = { width: 400, height: 800 };
     await loadPhones(false);
   });
-  for (const frame of [layout, appearance]) await expect(frame).toHaveCSS('height', '800px');
+  await expect(layout).toHaveCSS('height', '400px');
+  await expect(appearance).toHaveCSS('height', '800px');
+  await page.locator('#screenSeg [data-screen="upright"]').click();
+  await expect(layout).toHaveCSS('height', '800px');
+  await page.locator('#screenSeg [data-screen="phone"]').click();
 
   await page.evaluate(async () => {
     window.previewFixture = [];

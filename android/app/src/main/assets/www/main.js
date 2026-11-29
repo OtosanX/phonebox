@@ -1,7 +1,7 @@
 // PhoneBox desk panel: core, pages, navigation and data from the agent. The widgets live in widgets/*.js;
 // they import what they need from here, so this module must not run code that needs them while it loads
 // (the start section at the end runs after every module has loaded).
-import { designGrid, gridForViewport, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
+import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
 import { W } from './registry.js';
 import './appearance.js';
 import { cached } from './widgets/helpers.js';
@@ -1829,6 +1829,19 @@ export const isPortrait = () => window.innerHeight > window.innerWidth * 1.05;
 // Settings › Display › More rows on a tablet. Off by default, so an arranged tablet keeps its 12 × 6 pages.
 const gridOptions = () => ({ tabletRows: cfg.display?.tabletRows === true });
 
+function pageLayout(page, viewport, designed) {
+  if (!viewport.portrait) return {
+    cols: designed.cols, rows: designed.rows,
+    at: (w) => landscapePlace(w) && placeWidget(w, designed.cols, designed.rows),
+  };
+  if (hasUprightLayout(page, (w) => !!W[w.type])) return {
+    cols: UPRIGHT_COLS, rows: UPRIGHT_ROWS, at: uprightPlace,
+  };
+  // Automatic upright uses the landscape sizes, including widgets intentionally left off landscape.
+  const packed = portraitLayout(widgetsOnGrid(page.widgets, designed.cols, designed.rows), viewport.cols);
+  return { cols: viewport.cols, rows: packed.rows, at: (w) => packed.pos.get(w) };
+}
+
 export function buildLayout() {
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
   const next = enabled.length ? enabled : FALLBACK_PAGES;
@@ -1859,21 +1872,17 @@ export function buildLayout() {
   pages.forEach((p, pi) => {
     const grid = h('div', 'grid');
     const pageAppearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance);
-    // Upright, pack only the widgets this screen's landscape grid shows, so a phone leaves out tablet-only rows
-    // while a tablet held upright keeps them.
-    // A page arranged for upright in the editor (Settings › Pages › Upright) keeps its own places there. One whose
-    // widgets have no usable upright place (replaced from a template, say) packs automatically instead of drawing nothing.
-    const own = portrait && p.upright === true && p.widgets.some((w) => W[w.type] && uprightPlace(w));
-    const pl = portrait && !own ? portraitLayout(widgetsOnGrid(p.widgets, designed.cols, designed.rows), viewport.cols) : null;
-    if (pl) { grid.style.gridTemplateColumns = `repeat(${viewport.cols}, minmax(0, 1fr))`; grid.style.gridTemplateRows = `repeat(${pl.rows}, minmax(0, 1fr))`; }
-    if (own) { grid.style.gridTemplateColumns = `repeat(${UPRIGHT_COLS}, minmax(0, 1fr))`; grid.style.gridTemplateRows = `repeat(${UPRIGHT_ROWS}, minmax(0, 1fr))`; }
+    const layout = pageLayout(p, viewport, designed);
+    if (portrait) {
+      grid.style.gridTemplateColumns = `repeat(${layout.cols}, minmax(0, 1fr))`;
+      grid.style.gridTemplateRows = `repeat(${layout.rows}, minmax(0, 1fr))`;
+    }
     let glass = false;
     for (const w of p.widgets) {
       const def = W[w.type];
       if (!def) continue;
-      // not upright: the grid the CSS draws (--pb-rows), which on a nearly square screen can differ from the viewport's
-      const at = own ? uprightPlace(w) : pl ? pl.pos.get(w) : placeWidget(w, designed.cols, designed.rows);
-      if (!at) continue; // a widget on a tablet-only row stays off a phone, one left off the upright layout off that
+      const at = layout.at(w);
+      if (!at) continue;
       const box = h('div', `w w-${w.type}${def.bare ? ' bare' : ' card'}`);
       const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
       box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
@@ -2484,18 +2493,20 @@ pager.addEventListener('scroll', onScroll, { passive: true });
 export function openOverview() {
   haptic();
   const ov = $('overview');
+  const viewport = gridForViewport(window.innerWidth, window.innerHeight, gridOptions());
+  const designed = designGrid(window.innerWidth, window.innerHeight, gridOptions());
   const tile = (p, i) => {
-    const g = designGrid(window.innerWidth, window.innerHeight, gridOptions());
+    const layout = pageLayout(p, viewport, designed);
     const map = h('div', 'ov-map', p.widgets.flatMap((w) => {
-      const at = placeWidget(w, g.cols, g.rows);
+      const at = layout.at(w);
       if (!at) return [];
       const b = h('span', null, emo(WIDGET_ICONS[w.type] || '◻'));
       b.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
       return [b];
     }));
     // Tracks follow the same grid as the icons, even when the page layout was not rebuilt after a resize.
-    map.style.gridTemplateColumns = `repeat(${g.cols}, 1fr)`;
-    map.style.gridTemplateRows = `repeat(${g.rows}, 1fr)`;
+    map.style.gridTemplateColumns = `repeat(${layout.cols}, 1fr)`;
+    map.style.gridTemplateRows = `repeat(${layout.rows}, 1fr)`;
     const t = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title}`)));
     t.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
     return t;
