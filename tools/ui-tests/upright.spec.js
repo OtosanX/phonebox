@@ -353,13 +353,14 @@ test('an upright-only widget gets clear landscape fallback coordinates for older
   const mixed = { ...OWN, widgets: [note('Visible', 0, 0, 6, 2), {
     ...note('Upright only', 0, 0, 6, 2), landscapeHidden: true, upright: OWN.widgets[1].upright,
   }] };
-  await openUpright(page, [mixed]);
+  await seed(page, [mixed]);
+  await page.goto('/settings/#pages');
+  await expect(page.locator('#canvas .wb')).toHaveCount(1);
   const geometry = () => page.evaluate(() => {
     const { x, y, w, h, upright } = cfg.pages[0].widgets[1];
     return { x, y, w, h, upright };
   });
   expect(await geometry()).toEqual({ x: 6, y: 0, w: 6, h: 2, upright: OWN.widgets[1].upright });
-  await page.locator('#screenSeg [data-screen="phone"]').click();
   await page.locator('#canvas .wb').click();
   const width = page.locator('#inspector .field', { has: page.locator('label', { hasText: /^Width$/ }) }).locator('input');
   await width.fill('7');
@@ -369,7 +370,9 @@ test('an upright-only widget gets clear landscape fallback coordinates for older
   await expect(page.locator('#save')).toBeDisabled();
   expect(await geometry()).toEqual({ x: 0, y: 2, w: 6, h: 2, upright: OWN.widgets[1].upright });
 
-  await openUpright(page, [{ ...mixed, widgets: [note('Full', 0, 0, 12, 6), mixed.widgets[1]] }]);
+  await seed(page, [{ ...mixed, widgets: [note('Full', 0, 0, 12, 6), mixed.widgets[1]] }]);
+  await page.goto('/settings/#pages');
+  await expect(page.locator('#canvas .wb')).toHaveCount(1);
   expect(await geometry()).toEqual({ x: 0, y: 0, w: 6, h: 2, upright: OWN.widgets[1].upright });
 });
 
