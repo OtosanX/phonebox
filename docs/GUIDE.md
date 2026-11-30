@@ -363,9 +363,9 @@ Double-click the tray icon on Windows (or open <http://127.0.0.1:8765>):
   layout, adding or duplicating a widget gives it an upright position when there is room. The widget is also
   added to landscape, including when editing upright. **Leave off landscape** and **Leave off upright** hide a
   widget on that screen. Use the list below the canvas to put it back. **Remove**
-  deletes the widget from both layouts after confirmation. A widget placed on both shares its options, appearance,
-  and shortcut references. **Back to automatic** replaces a custom upright arrangement after confirmation.
-  **Clear** and **Replace with template** apply to both layouts after confirmation.
+  deletes the widget from both layouts. A widget placed on both shares its options, appearance,
+  and shortcut references. **Back to automatic** replaces a custom upright arrangement.
+  **Clear** and **Replace with template** apply to both layouts.
   Leaving the last widget off the custom upright layout returns the page to automatic packing. When creating a custom layout,
   widgets that do not fit are listed below the canvas and remain available to place by hand.
   **General → Display → Orientation** controls whether the phone stays in landscape or portrait, or switches layouts as

@@ -121,7 +121,6 @@ test('a widget can be left off the upright layout, put back, and the page set ba
   await page.locator('#inspector button', { hasText: 'Leave off upright' }).click();
   expect(await saved(page)).toEqual({ upright: true, places: [null, { x: 0, y: 4, w: 6, h: 8 }] });
 
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#uprightReset').click();
   expect(await saved(page)).toEqual({ upright: null, places: [null, null] });
   await expect(page.locator('#canvas')).toHaveClass(/\bauto\b/);
@@ -292,7 +291,6 @@ test('Replace widgets from a template and Clear drop the page\'s own upright lay
   await openUpright(page, [OWN]);
   await expect(page.locator('#uprightReset')).toBeVisible();
   await page.locator('#peHead button', { hasText: 'Replace' }).click();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#modalBody .tpl').nth(1).click();
   const replaced = await saved(page);
   expect(replaced.upright).toBeNull();
@@ -305,10 +303,6 @@ test('Replace widgets from a template and Clear drop the page\'s own upright lay
 
   // give it a layout of its own again, then clear the page
   await page.evaluate(() => { const p = cfg.pages[0]; p.upright = true; p.widgets[0].upright = { x: 0, y: 0, w: 2, h: 2 }; });
-  page.once('dialog', (dialog) => dialog.dismiss());
-  await page.locator('#peHead button', { hasText: 'Clear' }).click();
-  expect((await saved(page)).upright).toBe(true);
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#peHead button', { hasText: 'Clear' }).click();
   expect(await saved(page)).toEqual({ upright: null, places: [] });
 });
@@ -353,6 +347,30 @@ test('landscape membership and size edits preserve the custom upright arrangemen
   expect(await page.evaluate(() => cfg.pages[0].widgets.map((w) => [w.w, w.landscapeHidden || false]))).toEqual([[6, false], [12, true]]);
   await page.locator('#screenSeg [data-screen="upright"]').click();
   await expect(page.locator('#canvas .wb[data-i="1"]')).toHaveCSS('grid-area', '5 / 1 / span 8 / span 6');
+});
+
+test('an upright-only widget gets clear landscape fallback coordinates for older panels', async ({ page }) => {
+  const mixed = { ...OWN, widgets: [note('Visible', 0, 0, 6, 2), {
+    ...note('Upright only', 0, 0, 6, 2), landscapeHidden: true, upright: OWN.widgets[1].upright,
+  }] };
+  await openUpright(page, [mixed]);
+  const geometry = () => page.evaluate(() => {
+    const { x, y, w, h, upright } = cfg.pages[0].widgets[1];
+    return { x, y, w, h, upright };
+  });
+  expect(await geometry()).toEqual({ x: 6, y: 0, w: 6, h: 2, upright: OWN.widgets[1].upright });
+  await page.locator('#screenSeg [data-screen="phone"]').click();
+  await page.locator('#canvas .wb').click();
+  const width = page.locator('#inspector .field', { has: page.locator('label', { hasText: /^Width$/ }) }).locator('input');
+  await width.fill('7');
+  await width.dispatchEvent('change');
+  expect(await geometry()).toEqual({ x: 0, y: 2, w: 6, h: 2, upright: OWN.widgets[1].upright });
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  expect(await geometry()).toEqual({ x: 0, y: 2, w: 6, h: 2, upright: OWN.widgets[1].upright });
+
+  await openUpright(page, [{ ...mixed, widgets: [note('Full', 0, 0, 12, 6), mixed.widgets[1]] }]);
+  expect(await geometry()).toEqual({ x: 0, y: 0, w: 6, h: 2, upright: OWN.widgets[1].upright });
 });
 
 test('leaving the last upright widget off restores automatic packing through save and reload', async ({ page }) => {
@@ -423,7 +441,7 @@ test('the Android bridge still receives each saved orientation preference', asyn
   }
 });
 
-test('page export and import keep both arrangements and live preview uses the selected layout', async ({ page }) => {
+test('page export and import keep both arrangements and the preview works without a connected device', async ({ page }) => {
   const mixed = { ...OWN, widgets: OWN.widgets.map((w, i) => ({ ...w, landscapeHidden: i === 1 })) };
   await openUpright(page, [AUTO, mixed]);
   const sidebar = page.locator('#pageTabs');

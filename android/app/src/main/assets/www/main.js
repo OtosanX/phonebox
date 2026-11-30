@@ -2493,20 +2493,18 @@ pager.addEventListener('scroll', onScroll, { passive: true });
 export function openOverview() {
   haptic();
   const ov = $('overview');
-  const viewport = gridForViewport(window.innerWidth, window.innerHeight, gridOptions());
-  const designed = designGrid(window.innerWidth, window.innerHeight, gridOptions());
   const tile = (p, i) => {
-    const layout = pageLayout(p, viewport, designed);
+    const g = designGrid(window.innerWidth, window.innerHeight, gridOptions());
     const map = h('div', 'ov-map', p.widgets.flatMap((w) => {
-      const at = layout.at(w);
+      const at = placeWidget(w, g.cols, g.rows);
       if (!at) return [];
       const b = h('span', null, emo(WIDGET_ICONS[w.type] || '◻'));
       b.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
       return [b];
     }));
     // Tracks follow the same grid as the icons, even when the page layout was not rebuilt after a resize.
-    map.style.gridTemplateColumns = `repeat(${layout.cols}, 1fr)`;
-    map.style.gridTemplateRows = `repeat(${layout.rows}, 1fr)`;
+    map.style.gridTemplateColumns = `repeat(${g.cols}, 1fr)`;
+    map.style.gridTemplateRows = `repeat(${g.rows}, 1fr)`;
     const t = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title}`)));
     t.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
     return t;

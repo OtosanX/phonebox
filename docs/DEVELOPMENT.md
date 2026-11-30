@@ -133,7 +133,8 @@ There is no one-time rewrite. An existing page without the new visibility flag r
 portrait arrangements, including when the device is locked to portrait or follows its display. Older custom
 portrait layouts keep their places. Both layouts travel through page and settings import/export and backups.
 Missing or invalid values leave the existing layout rules in effect. Older apps ignore `landscapeHidden` and can
-show an upright-only widget on both screens.
+show an upright-only widget on both screens. The editor keeps a free landscape position at the widget's saved size
+when possible, falling back to the top-left corner when no spot fits.
 
 ### Isolated agent runs
 
