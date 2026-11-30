@@ -126,8 +126,11 @@ test('a widget can be left off the upright layout, put back, and the page set ba
   await expect(page.locator('#canvas')).toHaveClass(/\bauto\b/);
 });
 
-for (const [screen, label] of [['upright', 'Upright'], ['phone', 'Landscape']]) {
-  test(`a widget added from ${label} gets both placements on a custom upright page`, async ({ page }) => {
+for (const [screen, name] of [
+  ['upright', 'a widget added while editing upright gets a place on both layouts'],
+  ['phone', 'a widget added while editing landscape gets a place on both layouts'],
+]) {
+  test(name, async ({ page }) => {
     await openUpright(page, [OWN]);
     await page.locator(`#screenSeg [data-screen="${screen}"]`).click();
     await page.locator('#palSearch').fill('sticky note');
@@ -307,13 +310,14 @@ test('Replace widgets from a template and Clear drop the page\'s own upright lay
   expect(await saved(page)).toEqual({ upright: null, places: [] });
 });
 
-test('adding in automatic Upright uses landscape space and keeps automatic packing', async ({ page }) => {
-  // Two full-width widgets occupy all landscape rows.
+test('a widget added in the automatic upright view with tablet rows off stays on the landscape rows', async ({ page }) => {
+  // a full landscape page: no room left on rows 0-5
   await page.setViewportSize({ width: 1280, height: 900 });
   await seedWith(page, [note('A', 0, 0, 12, 3), note('B', 0, 3, 12, 3)], false);
   await page.goto('/settings/#pages');
   await page.locator('#palSearch').fill('sticky note');
   await page.locator('#palette .pal').first().click();
+  // refused rather than put on row 6 or below, which a phone in landscape never shows
   expect(await page.evaluate(() => cfg.pages[0].widgets.length)).toBe(2);
 
   await seedWith(page, [note('A', 0, 0, 12, 3)], false);
@@ -323,6 +327,7 @@ test('adding in automatic Upright uses landscape space and keeps automatic packi
   const added = await page.evaluate(() => cfg.pages[0].widgets.at(-1));
   expect(added.y + added.h).toBeLessThanOrEqual(6);
   expect(added.landscapeHidden).toBeUndefined();
+  // the page keeps its automatic upright layout, which packs the new widget by itself
   expect(added.upright).toBeUndefined();
   expect((await saved(page)).upright).toBeNull();
   await expect(page.locator('#canvas .wb')).toHaveCount(2);
@@ -400,9 +405,26 @@ test('two displays select their own layout and rotating preserves the selected p
   const other = await context.newPage();
   await page.setViewportSize({ width: 800, height: 400 });
   await other.setViewportSize({ width: 400, height: 800 });
-  let writes = 0;
   for (const panel of [page, other]) {
-    panel.on('request', (r) => { if (r.method() === 'POST' && /\/agent\/api\/run\//.test(r.url())) writes++; });
+    await panel.addInitScript(() => {
+      window.shortcutRequests = 0;
+      let fetchImpl = window.fetch;
+      Object.defineProperty(window, 'fetch', {
+        configurable: true,
+        set(next) { fetchImpl = next; },
+        get() {
+          // Capture this implementation so the demo can safely call the fetch it replaced.
+          const fetch = fetchImpl;
+          return (input, init) => {
+            const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.href);
+            if ((init?.method || input.method || 'GET').toUpperCase() === 'POST' && url.pathname.includes('/api/run/')) {
+              window.shortcutRequests++;
+            }
+            return fetch.call(window, input, init);
+          };
+        },
+      });
+    });
     await panel.goto('/panel/');
     await expect(panel.locator('.page[data-id="other"]')).toBeAttached();
     await panel.evaluate(async () => (await import('/panel/main.js')).goPage(1, true));
@@ -417,7 +439,28 @@ test('two displays select their own layout and rotating preserves the selected p
     expect(await page.evaluate(async () => (await import('/panel/main.js')).curPage)).toBe(1);
     await expect(upright.locator('.w-note')).toHaveText('Shortcuts');
   }
-  expect(writes).toBe(0);
+  for (const panel of [page, other]) {
+    expect(await panel.evaluate(() => window.shortcutRequests)).toBe(0);
+    // The demo answers this itself. Verify the wrapper can still see it.
+    const status = await panel.evaluate(async () => {
+      const response = await fetch('/agent/api/run/rotation-probe', { method: 'POST' });
+      return response.status;
+    });
+    expect(status).toBe(500); // the demo rejects an unknown shortcut
+    expect(await panel.evaluate(() => window.shortcutRequests)).toBe(1);
+  }
+});
+
+test('the overview keeps the landscape map and omits widgets left off landscape', async ({ page }) => {
+  const mixed = { ...OWN, widgets: [OWN.widgets[0], { ...OWN.widgets[1], landscapeHidden: true }] };
+  await page.setViewportSize({ width: 400, height: 800 });
+  await seed(page, [mixed]);
+  await page.goto('/panel/');
+  await expect(page.locator('.w-note')).toHaveText('Shortcuts');
+  await page.evaluate(() => window.openOverview());
+  const marks = page.locator('#overview .ov-map > span');
+  await expect(marks).toHaveCount(1);
+  await expect(marks).toHaveCSS('grid-area', '1 / 1 / span 2 / span 5');
 });
 
 test('the Android bridge still receives each saved orientation preference', async ({ page }) => {

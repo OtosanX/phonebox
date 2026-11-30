@@ -2500,7 +2500,7 @@ export function openOverview() {
   const tile = (p, i) => {
     const g = designGrid(window.innerWidth, window.innerHeight, gridOptions());
     const map = h('div', 'ov-map', p.widgets.flatMap((w) => {
-      const at = placeWidget(w, g.cols, g.rows);
+      const at = landscapePlace(w) && placeWidget(w, g.cols, g.rows);
       if (!at) return [];
       const b = h('span', null, emo(WIDGET_ICONS[w.type] || '◻'));
       b.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
