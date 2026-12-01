@@ -5,11 +5,20 @@ const StorageKey = 'batteryReminder';
 export function batteryReminder({ store, t }) {
   let state = store.get(StorageKey, {}) || {};
   let card = null;
+  let dismissTimer = null;
   const save = (patch) => {
     state = { ...state, ...patch };
     store.set(StorageKey, state);
   };
-  const hide = () => { if (card) card.remove(); card = null; };
+  const cancelDismiss = () => {
+    if (dismissTimer !== null) clearTimeout(dismissTimer);
+    dismissTimer = null;
+  };
+  const hide = () => {
+    cancelDismiss();
+    if (card) card.remove();
+    card = null;
+  };
 
   return (charge, route, battery) => {
     if (charge?.reminders !== true) {
@@ -28,8 +37,8 @@ export function batteryReminder({ store, t }) {
 
     if (battery.plugged) {
       if (route === 'usb' && (!state.usb || state.unplugged)) save({ usb: true, unplugged: false });
-      // Recharging outside USB ends the session, even when the panel is offline.
-      if (route !== 'usb' && state.usb && (state.unplugged || route === 'wifi' || route === 'tailscale'))
+      // Recharging outside USB after an unplug ends the session, even offline.
+      if (route !== 'usb' && state.usb && state.unplugged)
         save({ usb: false, unplugged: false });
     } else if (state.usb && !state.unplugged) {
       save({ unplugged: true });
@@ -69,14 +78,16 @@ export function batteryReminder({ store, t }) {
       button('battery.reminder.mute', () => { save({ muted: true }); hide(); });
       card.append(actions);
       document.body.append(card);
-      if (charge.reminderAutoDismiss) {
-        const shown = card;
-        setTimeout(() => {
-          if (card !== shown) return;
-          save({ dismissed: true });
-          hide();
-        }, AutoDismissMs);
-      }
+    }
+    if (charge.reminderAutoDismiss !== true) {
+      cancelDismiss();
+    } else if (dismissTimer === null) {
+      const shown = card;
+      dismissTimer = setTimeout(() => {
+        if (card !== shown) return;
+        save({ dismissed: true });
+        hide();
+      }, AutoDismissMs);
     }
     const title = card.querySelector('strong');
     const message = t('battery.reminder.' + kind) + ' · ' + battery.level + '%';

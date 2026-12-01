@@ -693,7 +693,9 @@ public sealed class RuleConfig
 public sealed class ChargeConfig
 {
     public bool Enabled { get; set; }
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Reminders { get; set; }
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ReminderAutoDismiss { get; set; }
     public int Min { get; set; } = 50;
     public int Max { get; set; } = 80;

@@ -24,6 +24,20 @@ public class ConfigTests
         Assert.False(publicCharge.TryGetProperty("entity", out _));
     }
 
+    [Theory]
+    [InlineData("""{"reminders":null,"reminderAutoDismiss":"true","min":35,"max":95}""", false, false)]
+    [InlineData("""{"reminders":{"value":true},"reminderAutoDismiss":true,"min":35,"max":95}""", false, true)]
+    [InlineData("""{"reminders":true,"reminderAutoDismiss":[true],"min":35,"max":95}""", true, false)]
+    public void InvalidReminderFlagsLeaveSavedConfigurationReadable(string charge, bool reminders, bool autoDismiss)
+    {
+        var config = Load($$$"""{"charge":{{{charge}}},"libreHardwareMonitorPort":18085}""");
+        Assert.Equal(reminders, config.Charge.Reminders);
+        Assert.Equal(autoDismiss, config.Charge.ReminderAutoDismiss);
+        Assert.Equal(35, config.Charge.Min);
+        Assert.Equal(95, config.Charge.Max);
+        Assert.Equal(18085, config.LibreHardwareMonitorPort);
+    }
+
     [Fact]
     public void NullOrMissingSteamApiKeyKeepsStoredKeyButEmptyCanClearIt()
     {

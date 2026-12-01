@@ -38,10 +38,9 @@ test('the Android panel uses the native transport and cached thresholds after US
   await expect(card).toHaveCount(0);
   await page.evaluate(() => { window.route = 'usb'; });
   await expect(card).toContainText('Unplug your device', { timeout: 8000 });
-  await page.evaluate(() => {
-    window.route = 'wifi';
-    window.reading = { level: 35, plugged: false };
-  });
+  await page.evaluate(() => { window.route = 'wifi'; });
+  await expect(card).toHaveCount(0);
+  await page.evaluate(() => { window.reading = { level: 35, plugged: false }; });
   await expect(card).toContainText('Plug in your device');
 });
 
@@ -109,6 +108,22 @@ test('auto-dismiss stays quiet for the event, and a synced off setting resets a 
   await reading(page, { ...high, reminders: false });
   await reading(page, high);
   await expect(card).toContainText('Unplug your device');
+});
+
+test('changing auto-dismiss updates the visible reminder timer', async ({ page }) => {
+  const card = await setup(page);
+  const high = { level: 96, plugged: true };
+  await reading(page, { ...high, reminderAutoDismiss: true });
+  await expect(card).toBeVisible();
+
+  await reading(page, high);
+  await page.clock.fastForward(3000);
+  await expect(card).toBeVisible();
+
+  await reading(page, { ...high, reminderAutoDismiss: true });
+  await reading(page, { ...high, reminderAutoDismiss: true });
+  await page.clock.fastForward(3000);
+  await expect(card).toHaveCount(0);
 });
 
 for (const width of [320, 1280]) {
