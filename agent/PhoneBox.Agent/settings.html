@@ -460,7 +460,9 @@ nav a.on::before { color: var(--accent); }
 .idx-title, .idx-sub { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px;
   border: 0; border-radius: 8px; background: transparent; text-align: start; font: inherit; font-size: 11px; letter-spacing: .07em;
   text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 4px 10px; cursor: pointer; }
-.idx-title:hover, .idx-sub:hover { background: var(--panel-2); color: var(--text); }
+.idx-title:hover:not(:disabled), .idx-sub:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.idx-title:disabled, .idx-sub:disabled { cursor: default; opacity: 1; }
+@media (pointer: coarse) { .idx-title, .idx-sub { min-height: 44px; } }
 .idx-title::after, .idx-sub::after { content: ''; width: 6px; height: 6px; margin-inline-end: 3px; flex: none;
   border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(45deg); }
 .idx-title[aria-expanded="false"]::after, .idx-sub[aria-expanded="false"]::after { transform: rotate(-45deg); }
@@ -5340,8 +5342,6 @@ function indexGroup(id, title, more = false) {
     id: 'idx-toggle-' + id, 'aria-controls': items.id }, title);
   toggle.addEventListener('click', () => {
     const query = $('idxFilter')?.value || '';
-    // Search always shows all matching groups, without replacing the user's saved collapse choices.
-    if (query.trim()) return;
     setIndexCollapsed(id, !collapsedIndexGroups.has(id));
     filterIndex(query);
   });
@@ -5439,17 +5439,19 @@ function filterIndex(query) {
   let shown = 0;
   document.querySelectorAll('#idxList .idx-group, #idxList .idx-rest').forEach((group) => {
     let visible = 0;
+    const toggle = group.firstElementChild;
+    const matchesGroup = (toggle.textContent || '').toLowerCase().includes(needle);
     group.querySelectorAll('a').forEach((a) => {
       // a row the page keeps off this system matches nothing, whatever it says
-      const hit = !a.classList.contains('idx-off') && (!needle || (a.textContent || '').toLowerCase().includes(needle));
+      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle));
       a.hidden = !hit;
       if (hit) visible++;
     });
     group.hidden = visible === 0;
     const expanded = !!needle || !collapsedIndexGroups.has(group.dataset.area);
-    const toggle = group.firstElementChild;
+    // Keep matches open during search and preserve the manual state for when the filter clears.
     toggle.setAttribute('aria-expanded', String(expanded));
-    toggle.setAttribute('aria-disabled', String(!!needle));
+    toggle.disabled = !!needle;
     group.querySelector('.idx-links').hidden = !expanded;
     shown += visible;
   });

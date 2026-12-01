@@ -400,14 +400,25 @@ test('filtering temporarily reveals a collapsed area and clearing restores it', 
   await filter.fill('mqtt');
   await expect(mqtt).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(toggle).toHaveAttribute('aria-disabled', 'true');
+  await expect(toggle).toBeDisabled();
   await filter.press('Escape');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeEnabled();
   await expect(mqtt).toBeHidden();
   await expect(card(page, 'display')).toBeVisible();
   await page.reload();
   await settled(page);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('filtering by an area shows its available settings', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  await settled(page);
+  await page.locator('#idxFilter').fill('Connections');
+  await expect(page.locator('#nav a[data-slug="mqtt"]')).toBeVisible();
+  await expect(page.locator('#nav a[data-slug="discord"]')).toBeVisible();
+  await expect(page.locator('#nav a[data-slug="night"]')).toBeHidden();
+  await expect(card(page, 'display')).toBeVisible();
 });
 
 test('opening a deep link expands its collapsed area', async ({ page }) => {
