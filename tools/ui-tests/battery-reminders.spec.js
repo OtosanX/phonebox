@@ -20,23 +20,28 @@ function reading(page, { level, plugged, route = 'usb', enabled = false, reminde
   });
 }
 
-test('the Android panel uses the native transport and cached thresholds after USB falls back to Wi-Fi', async ({ page }) => {
+async function setupAndroid(page, { route, level, idleDimMin = 0 }) {
   await page.clock.install();
-  await page.addInitScript(() => {
-    window.route = 'wifi';
-    window.reading = { level: 95, plugged: true };
+  await page.addInitScript(({ route, level, idleDimMin }) => {
+    window.route = route;
+    window.reading = { level, plugged: true };
     window.Android = {
       transport: () => window.route,
       battery: () => JSON.stringify(window.reading),
     };
     localStorage.setItem('pb-demo-config', JSON.stringify({
       charge: { enabled: false, reminders: true, reminderAutoDismiss: true, min: 35, max: 95 },
+      display: { idleDimMin },
       pages: [{ id: 'home', title: 'Home', enabled: true, widgets: [] }],
     }));
-  });
+  }, { route, level, idleDimMin });
   await page.goto('/panel/');
-  const card = page.locator('.battery-reminder');
   await page.waitForFunction(async () => (await import('./main.js')).cfg.charge?.reminders === true);
+  return page.locator('.battery-reminder');
+}
+
+test('the Android panel uses the native transport and cached thresholds after USB falls back to Wi-Fi', async ({ page }) => {
+  const card = await setupAndroid(page, { route: 'wifi', level: 95 });
   await expect(card).toHaveCount(0);
   await page.evaluate(() => { window.route = 'usb'; });
   await page.clock.fastForward(10_000);
@@ -53,6 +58,23 @@ test('the Android panel uses the native transport and cached thresholds after US
   await page.evaluate(() => { window.reading = { level: 35, plugged: false }; });
   await page.clock.fastForward(10_000);
   await expect(card).toContainText('Plug in your device');
+});
+
+test('a dimmed Android panel saves the reminder for when it wakes', async ({ page }) => {
+  const card = await setupAndroid(page, { route: 'usb', level: 94, idleDimMin: 1 });
+  await page.clock.fastForward(65_000);
+  await expect(page.locator('body')).toHaveClass(/dimmed/);
+
+  await page.evaluate(() => { window.reading.level = 95; });
+  await page.clock.fastForward(10_000);
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('#batteryReminderStatus')).toBeEmpty();
+  await page.clock.fastForward(4000);
+
+  await page.evaluate(async () => (await import('./main.js')).undim());
+  await expect(card).toContainText('Unplug your device');
+  await page.clock.fastForward(3000);
+  await expect(card).toHaveCount(0);
 });
 
 test('reminders are opt-in and require a USB charging session', async ({ page }) => {

@@ -3140,6 +3140,7 @@ export function undim() {
   if (!dimmed) return;
   dimmed = false;
   document.body.classList.remove('dimmed');
+  refreshBatteryReminder?.();
 }
 
 // The dark layer keeps catching this touch until the finger lifts, so the widget under it is not pressed.
@@ -3177,6 +3178,7 @@ export function applyBurnIn() {
   if (dim !== dimmed) {
     dimmed = dim;
     document.body.classList.toggle('dimmed', dim);
+    refreshBatteryReminder?.();
   }
 }
 
@@ -3610,7 +3612,7 @@ setInterval(reportBattery, 30_000);
 setTimeout(reportBattery, 5000);
 
 if (!PREVIEW && bridge?.battery) {
-  const updateReminder = batteryReminder({ store, t, canPresent: () => !nightOn && !idle() });
+  const updateReminder = batteryReminder({ store, t, canPresent: () => !nightOn && !dimmed && !idle() });
   refreshBatteryReminder = () => {
     const charge = cfg.charge;
     let battery = null;
