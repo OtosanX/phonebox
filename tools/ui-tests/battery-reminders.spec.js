@@ -11,15 +11,17 @@ async function setup(page) {
   return page.locator('.battery-reminder');
 }
 
-function reading(page, { level, plugged, route = 'usb', reminders = true, reminderAutoDismiss = false }) {
+function reading(page, { level, plugged, route = 'usb', enabled = false, reminders = true,
+  reminderAutoDismiss = false, min = 35, max = 95 }) {
   return page.evaluate(({ options, battery, route }) => window.updateReminder(options, route, battery), {
-    options: { reminders, reminderAutoDismiss, min: 35, max: 95 },
+    options: { enabled, reminders, reminderAutoDismiss, min, max },
     battery: { level, plugged },
     route,
   });
 }
 
 test('the Android panel uses the native transport and cached thresholds after USB falls back to Wi-Fi', async ({ page }) => {
+  await page.clock.install();
   await page.addInitScript(() => {
     window.route = 'wifi';
     window.reading = { level: 95, plugged: true };
@@ -28,7 +30,7 @@ test('the Android panel uses the native transport and cached thresholds after US
       battery: () => JSON.stringify(window.reading),
     };
     localStorage.setItem('pb-demo-config', JSON.stringify({
-      charge: { enabled: false, reminders: true, min: 35, max: 95 },
+      charge: { enabled: false, reminders: true, reminderAutoDismiss: true, min: 35, max: 95 },
       pages: [{ id: 'home', title: 'Home', enabled: true, widgets: [] }],
     }));
   });
@@ -37,10 +39,19 @@ test('the Android panel uses the native transport and cached thresholds after US
   await page.waitForFunction(async () => (await import('./main.js')).cfg.charge?.reminders === true);
   await expect(card).toHaveCount(0);
   await page.evaluate(() => { window.route = 'usb'; });
-  await expect(card).toContainText('Unplug your device', { timeout: 8000 });
+  await page.clock.fastForward(10_000);
+  await expect(card).toContainText('Unplug your device');
+  await page.evaluate(async () => (await import('./main.js')).setAod(true));
+  await expect(card).toHaveCount(0);
+  await page.clock.fastForward(10_000);
+  await expect(card).toHaveCount(0);
+  await page.evaluate(async () => (await import('./main.js')).setAod(false));
+  await expect(card).toContainText('Unplug your device');
   await page.evaluate(() => { window.route = 'wifi'; });
+  await page.clock.fastForward(10_000);
   await expect(card).toHaveCount(0);
   await page.evaluate(() => { window.reading = { level: 35, plugged: false }; });
+  await page.clock.fastForward(10_000);
   await expect(card).toContainText('Plug in your device');
 });
 
@@ -49,7 +60,7 @@ test('reminders are opt-in and require a USB charging session', async ({ page })
   await reading(page, { level: 100, plugged: true, reminders: false });
   await expect(card).toHaveCount(0);
   await reading(page, { level: 95, plugged: true, route: 'wifi' });
-  await reading(page, { level: 35, plugged: false, route: 'tailscale' });
+  await reading(page, { level: 35, plugged: false, route: 'none' });
   await expect(card).toHaveCount(0);
   await reading(page, { level: 94, plugged: true });
   await expect(card).toHaveCount(0);
@@ -90,22 +101,56 @@ test('snooze rechecks the condition and releases on a cable change', async ({ pa
   await expect(card).toHaveCount(0);
 });
 
-test('auto-dismiss stays quiet for the event, and a synced off setting resets a mute', async ({ page }) => {
+test('route changes preserve snooze and auto-dismiss until the cable or limits change', async ({ page }) => {
   const card = await setup(page);
   const high = { level: 96, plugged: true };
+  await reading(page, high);
+  await card.getByRole('button', { name: 'Snooze for 15 minutes' }).click();
+  for (const route of ['wifi', 'none', '']) {
+    await reading(page, { ...high, route });
+    await reading(page, high);
+    await expect(card).toHaveCount(0);
+  }
+  await page.clock.fastForward(15 * 60_000);
   await reading(page, { ...high, reminderAutoDismiss: true });
+  await expect(card).toBeVisible();
   await page.clock.fastForward(3000);
-  await reading(page, { ...high, reminderAutoDismiss: true });
-  await expect(card).toHaveCount(0);
-  await reading(page, { ...high, level: 94, reminderAutoDismiss: true });
-  await reading(page, { ...high, reminderAutoDismiss: true });
-  await expect(card).toHaveCount(0);
-  await reading(page, { level: 96, plugged: false });
+
+  for (const route of ['wifi', 'none', '']) {
+    await reading(page, { ...high, route });
+    await reading(page, { ...high, level: 94 });
+    await reading(page, high);
+    await expect(card).toHaveCount(0);
+  }
+  await reading(page, { ...high, max: 96 });
+  await expect(card).toContainText('Unplug your device');
+});
+
+test('mute lasts until the next observed USB charging connection', async ({ page }) => {
+  const card = await setup(page);
+  const high = { level: 96, plugged: true };
   await reading(page, high);
-  await card.getByRole('button', { name: 'Don’t ask again' }).click();
+  await card.getByRole('button', { name: 'Mute until next USB connection' }).click();
+  await reading(page, { ...high, route: 'wifi' });
   await reading(page, high);
   await expect(card).toHaveCount(0);
-  await reading(page, { ...high, reminders: false });
+  await reading(page, { level: 35, plugged: false, route: 'none' });
+  await expect(card).toHaveCount(0);
+  await reading(page, high);
+  await expect(card).toContainText('Unplug your device');
+});
+
+test('automatic charge switching suppresses manual reminders', async ({ page }) => {
+  const card = await setup(page);
+  const high = { level: 96, plugged: true };
+  await reading(page, high);
+  await expect(card).toBeVisible();
+  await reading(page, { ...high, enabled: true });
+  await expect(card).toHaveCount(0);
+  await reading(page, { level: 35, plugged: false, route: 'wifi', enabled: true });
+  await expect(card).toHaveCount(0);
+  await reading(page, { level: 35, plugged: false, route: 'wifi' });
+  await expect(card).toHaveCount(0);
   await reading(page, high);
   await expect(card).toContainText('Unplug your device');
 });
@@ -130,9 +175,23 @@ for (const width of [320, 1280]) {
   test(`reminder fits a ${width}px panel`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 720 });
     const card = await setup(page);
+    const status = page.locator('#batteryReminderStatus');
+    await expect(status).toBeEmpty();
+    await page.evaluate(() => {
+      document.body.classList.toggle('controls-top', window.innerWidth === 320);
+      document.getElementById('ptitle').textContent = 'Home';
+      document.getElementById('ptitle').classList.add('on');
+      document.getElementById('navChip').classList.add('on');
+    });
     await reading(page, { level: 95, plugged: true });
     await expect(card).toBeVisible();
+    await expect(status).toHaveText('Unplug your device · 95%');
     const bounds = await card.boundingBox();
+    expect(bounds.y).toBeGreaterThan(0);
+    for (const selector of ['#ptitle', '#navChip']) {
+      const control = await page.locator(selector).boundingBox();
+      expect(bounds.y).toBeGreaterThanOrEqual(control.y + control.height);
+    }
     expect(bounds.x).toBeGreaterThan(0);
     expect(bounds.x + bounds.width).toBeLessThan(width);
     await page.screenshot({ path: testInfo.outputPath('battery-reminder.png') });

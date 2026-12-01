@@ -2,7 +2,8 @@ const SnoozeMs = 15 * 60_000;
 const AutoDismissMs = 3000;
 const StorageKey = 'batteryReminder';
 
-export function batteryReminder({ store, t }) {
+export function batteryReminder({ store, t, canPresent = () => true }) {
+  const status = document.getElementById('batteryReminderStatus');
   let state = store.get(StorageKey, {}) || {};
   let card = null;
   let dismissTimer = null;
@@ -16,12 +17,15 @@ export function batteryReminder({ store, t }) {
   };
   const hide = () => {
     cancelDismiss();
-    if (card) card.remove();
+    if (card) {
+      card.remove();
+      status.textContent = '';
+    }
     card = null;
   };
 
   return (charge, route, battery) => {
-    if (charge?.reminders !== true) {
+    if (charge?.reminders !== true || charge.enabled === true) {
       if (Object.keys(state).length) {
         state = {};
         store.set(StorageKey, state);
@@ -29,21 +33,23 @@ export function batteryReminder({ store, t }) {
       hide();
       return;
     }
-    if (state.muted || !battery || typeof battery.plugged !== 'boolean' ||
+    if (!battery || typeof battery.plugged !== 'boolean' ||
         !Number.isFinite(battery.level) || battery.level < 0 || battery.level > 100) {
       hide();
       return;
     }
 
     if (battery.plugged) {
-      if (route === 'usb' && (!state.usb || state.unplugged)) save({ usb: true, unplugged: false });
+      if (route === 'usb' && (!state.usb || state.unplugged))
+        save({ usb: true, unplugged: false, muted: false });
       // Recharging outside USB after an unplug ends the session, even offline.
       if (route !== 'usb' && state.usb && state.unplugged)
         save({ usb: false, unplugged: false });
     } else if (state.usb && !state.unplugged) {
       save({ unplugged: true });
     }
-    const action = !state.usb ? null : battery.plugged ? route === 'usb' ? 'unplug' : null : 'plug';
+    // A route change can hide the card, but only the observed cable state drives the threshold event.
+    const action = state.usb ? (battery.plugged ? 'unplug' : 'plug') : null;
     const reached = action === 'unplug' ? battery.level >= charge.max : battery.level <= charge.min;
     const now = Date.now();
     const limitsChanged = state.min !== charge.min || state.max !== charge.max;
@@ -57,15 +63,18 @@ export function batteryReminder({ store, t }) {
     } else if (snoozeEnded) {
       save({ snoozeUntil: 0 });
     }
-    if (!kind || state.dismissed || now < (state.snoozeUntil || 0)) return;
+    if (!kind || state.muted || state.dismissed || now < (state.snoozeUntil || 0) ||
+        (battery.plugged && route !== 'usb') || !canPresent()) {
+      hide();
+      return;
+    }
 
+    const message = t('battery.reminder.' + kind) + ' · ' + battery.level + '%';
     if (!card) {
       card = document.createElement('section');
       card.className = 'battery-reminder';
       card.setAttribute('aria-label', t('s.battery.title'));
-      const title = document.createElement('strong');
-      title.setAttribute('role', 'status');
-      card.append(title);
+      card.append(document.createElement('strong'));
       const actions = document.createElement('div');
       const button = (key, action) => {
         const el = document.createElement('button');
@@ -78,6 +87,7 @@ export function batteryReminder({ store, t }) {
       button('battery.reminder.mute', () => { save({ muted: true }); hide(); });
       card.append(actions);
       document.body.append(card);
+      status.textContent = message;
     }
     if (charge.reminderAutoDismiss !== true) {
       cancelDismiss();
@@ -85,12 +95,12 @@ export function batteryReminder({ store, t }) {
       const shown = card;
       dismissTimer = setTimeout(() => {
         if (card !== shown) return;
+        if (!canPresent()) { hide(); return; }
         save({ dismissed: true });
         hide();
       }, AutoDismissMs);
     }
     const title = card.querySelector('strong');
-    const message = t('battery.reminder.' + kind) + ' · ' + battery.level + '%';
     if (title.textContent !== message) title.textContent = message;
     for (const button of card.querySelectorAll('button')) {
       const label = t(button.dataset.label);
