@@ -4,6 +4,7 @@
 import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
 import { W } from './registry.js';
 import './appearance.js';
+import { batteryReminder } from './battery-reminder.js';
 import { cached } from './widgets/helpers.js';
 import './widgets/basic.js';
 import './widgets/stack.js';
@@ -3603,6 +3604,18 @@ window.addEventListener('resize', () => {
 });
 setInterval(reportBattery, 30_000);
 setTimeout(reportBattery, 5000);
+
+if (!PREVIEW && bridge?.battery) {
+  const updateReminder = batteryReminder({ store, t });
+  setInterval(() => {
+    if (idle()) return;
+    const charge = cfg.charge;
+    try {
+      // A USB-only panel can still read its own battery after disconnecting from the agent.
+      updateReminder(charge, online ? transport() : '', charge?.reminders === true ? JSON.parse(bridge.battery()) : null);
+    } catch (_) {}
+  }, 2000);
+}
 
 // index.html's boot watchdog waits for this: reaching the end of the module means the panel got through its first
 // render, so a throw anywhere above shows up as a message there instead of a black screen.
