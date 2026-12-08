@@ -111,6 +111,12 @@ public APIs ([Open-Meteo](https://open-meteo.com), [Frankfurter](https://frankfu
 If the phone has no internet, these five supported HTTPS feeds can fall back through the agent over USB.
 The feed proxy is not available over Wi-Fi. See [PRIVACY.md](../PRIVACY.md) for the services contacted.
 
+**Now playing on Windows** can switch between apps that report media to Windows. In **Settings › Pages › Layout**,
+select the **Now playing** widget and enable **Volume**. While at least two computer players are available, tap the
+counter beside the app name or swipe across the cover and title to switch players. The volume slider follows the
+selected app's Windows mixer volume when available. For a player without its own mixer session, the slider uses the
+computer's volume.
+
 **Now playing on Linux** reads the players through `playerctl` (MPRIS). Firefox's own player gives no length or
 position, so a browser video shows no timeline; on KDE Plasma, install the **Plasma Integration** add-on in the browser
 (the `plasma-browser-integration` package is the other half), and while its player is the one shown, the video shows
