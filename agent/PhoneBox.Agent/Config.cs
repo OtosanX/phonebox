@@ -482,7 +482,7 @@ public sealed class WeatherConfig
     public double Lat { get; set; } = 59.437;
     public double Lon { get; set; } = 24.745;
     /// <summary>
-    /// "celsius" or "fahrenheit": how the panel shows temperatures. The forecast is always fetched in °C and converted
+    /// "celsius" or "fahrenheit": how the panel shows weather temperatures. The forecast is always fetched in °C and converted
     /// on the phone, so a change applies to the cached forecast too and Custom HTML widgets keep Open-Meteo's values.
     /// </summary>
     [JsonConverter(typeof(WeatherUnitJsonConverter))]
@@ -588,6 +588,9 @@ public sealed class DisplayConfig
     /// default; the switch turns it off for a panel that can be on screen in a stream or a recording at midnight.</summary>
     public bool NewYearShow { get; set; } = true;
     public string WeekStart { get; set; } = "monday";
+    /// <summary>CPU, GPU and phone battery temperatures follow the weather unit unless explicitly overridden.</summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string SensorTemperatureUnit { get; set; } = "weather";
     /// <summary>Display unit for network rates: bytes or bits per second.</summary>
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string NetworkSpeedUnit { get; set; } = "bytes";
@@ -2427,6 +2430,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
         c.Display.ArtTint = ArtTintJsonConverter.Normalize(c.Display.ArtTint);
         c.Display.WeekStart = c.Display.WeekStart is "auto" or "sunday" ? c.Display.WeekStart : "monday";
+        c.Display.SensorTemperatureUnit = c.Display.SensorTemperatureUnit is "celsius" or "fahrenheit" ? c.Display.SensorTemperatureUnit : "weather";
         c.Display.NetworkSpeedUnit = c.Display.NetworkSpeedUnit is "bits" ? "bits" : "bytes";
         c.Display.PageBar = c.Display.PageBar is "dots" or "auto" or "bar" or "hidden" ? c.Display.PageBar : "dots";
         c.Display.PageBarSide = c.Display.PageBarSide is "bottom" or "left" or "right" ? c.Display.PageBarSide : "bottom";

@@ -17670,6 +17670,37 @@
     });
   }
 
+  const sensorUnits = {
+    en: ['Hardware temperature unit', 'Follow weather'],
+    tr: ['Donanım sıcaklık birimi', 'Hava durumuyla aynı'],
+    de: ['Temperatureinheit der Hardware', 'Wie beim Wetter'],
+    fr: ['Unité de température du matériel', 'Comme pour la météo'],
+    es: ['Unidad de temperatura del hardware', 'Igual que el tiempo'],
+    it: ['Unità di temperatura hardware', 'Come il meteo'],
+    pt: ['Unidade de temperatura do hardware', 'Igual à meteorologia'],
+    'pt-BR': ['Unidade de temperatura do hardware', 'Igual à previsão do tempo'],
+    ro: ['Unitate de temperatură hardware', 'La fel ca la meteo'],
+    nl: ['Temperatuureenheid voor hardware', 'Zelfde als het weer'],
+    pl: ['Jednostka temperatury sprzętu', 'Jak w pogodzie'],
+    ru: ['Единица температуры оборудования', 'Как для погоды'],
+    el: ['Μονάδα θερμοκρασίας υλικού', 'Όπως στον καιρό'],
+    vi: ['Đơn vị nhiệt độ phần cứng', 'Giống thời tiết'],
+    zh: ['硬件温度单位', '与天气相同'],
+    ja: ['ハードウェアの温度単位', '天気と同じ'],
+    ko: ['하드웨어 온도 단위', '날씨와 동일'],
+    id: ['Satuan suhu perangkat keras', 'Sama dengan cuaca'],
+    th: ['หน่วยอุณหภูมิฮาร์ดแวร์', 'เหมือนกับสภาพอากาศ'],
+    uk: ['Одиниця температури обладнання', 'Як для погоди'],
+    hi: ['हार्डवेयर के तापमान की इकाई', 'मौसम के समान'],
+    cs: ['Jednotka teploty hardwaru', 'Stejně jako počasí'],
+    ar: ['وحدة حرارة الأجهزة', 'مثل الطقس'],
+    fa: ['واحد دمای سخت‌افزار', 'مانند آب‌وهوا'],
+    'zh-Hant': ['硬體溫度單位', '與天氣相同'],
+  };
+  for (const [lang, [unit, follow]] of Object.entries(sensorUnits)) {
+    Object.assign(STRINGS[lang], { 's.sensor.unit': unit, 's.sensor.follow': follow });
+  }
+
   // The panel's network rates in bits per second (fmtRate in main.js), in each language's usual spelling
   // (English has no PANEL table: its literals are the text)
   const networkBitUnits = {

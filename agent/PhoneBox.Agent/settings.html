@@ -912,6 +912,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           </div>
           <div class="field"><label for="weatherUnit" data-i18n="s.weather.unit">Temperature unit</label>
             <select id="weatherUnit" data-bind="weather.unit"><option value="celsius" data-i18n="s.weather.unitC">Celsius (°C)</option><option value="fahrenheit" data-i18n="s.weather.unitF">Fahrenheit (°F)</option></select></div>
+          <div class="field"><label for="sensorTemperatureUnit" data-i18n="s.sensor.unit">Hardware temperature unit</label>
+            <select id="sensorTemperatureUnit" data-bind="display.sensorTemperatureUnit">
+              <option value="weather" data-i18n="s.sensor.follow">Follow weather</option>
+              <option value="celsius" data-i18n="s.weather.unitC">Celsius (°C)</option>
+              <option value="fahrenheit" data-i18n="s.weather.unitF">Fahrenheit (°F)</option>
+            </select></div>
           <div class="field"><label for="weatherModel" data-i18n="s.weather.model">Forecast model</label>
             <select id="weatherModel" data-bind="weather.model">
               <option value="" data-i18n="s.weather.modelAuto">Automatic (Open-Meteo best match)</option>
@@ -8709,6 +8715,7 @@ function bindForm() {
     // display.artTint was a switch: true and false stay the subtle and off levels, and are written back as such
     else if (type === 'artTint') el.value = v === false || v === 'off' ? 'off' : v === 'vivid' || v === 'immersive' ? v : 'subtle';
     else if (p === 'display.pixelShiftDistance') el.value = v === 4 || v === 8 ? v : 2;
+    else if (p === 'display.sensorTemperatureUnit') el.value = v === 'celsius' || v === 'fahrenheit' ? v : 'weather';
     else if (p === 'display.networkSpeedUnit') el.value = v === 'bits' ? 'bits' : 'bytes';
     else if (type === 'hex-opt') el.value = v || TOAST_THEME_COLOURS[p];
     else el.value = v ?? (p === 'display.widgetFill' || PERCENT_OUTPUTS[p] ? 100 : '');

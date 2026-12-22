@@ -988,11 +988,11 @@ const memText = (m) => `${r1(m.used)} / ${Math.round(m.total)} ${tp('GB')}`;
 export const gpuPower = (g) => (g?.power != null ? `${Math.round(g.power)} ${tp("W")}` : g?.powerPct != null ? tpv('{n}% power', { n: Math.round(g.powerPct) }) : null);
 /** The fan: its duty in percent when the card reports one, otherwise its speed. */
 export const gpuFan = (g) => (g?.fan != null ? tpv('Fan {n}%', { n: Math.round(g.fan) }) : g?.fanRpm != null ? tpv('Fan {n} rpm', { n: Math.round(g.fanRpm) }) : null);
-// The agent and the phone report sensor temperatures in °C. They follow the same unit setting as the weather (Settings ›
-// General › Weather › Temperature unit), converted only where the number is drawn: history, scales and warning
-// thresholds stay in °C, so a gauge fills and turns red at the same heat in either unit and a unit switch never leaves
-// a chart with two scales in it.
-const fahrenheit = () => cfg.weather?.unit === 'fahrenheit';
+// Convert only at display time. Sensor history, gauge scales and warning thresholds stay in °C.
+const fahrenheit = () => {
+  const unit = cfg.display?.sensorTemperatureUnit;
+  return unit === 'celsius' || unit === 'fahrenheit' ? unit === 'fahrenheit' : cfg.weather?.unit === 'fahrenheit';
+};
 /** A sensor temperature (°C) rounded in the configured unit. */
 export const pcDeg = (c) => Math.round(fahrenheit() ? c * 9 / 5 + 32 : c);
 /** The configured unit's symbol: °C or °F. */

@@ -1601,6 +1601,27 @@ public class ConfigConcurrencyTests
     }
 
     [Theory]
+    [InlineData("{}", "weather")]
+    [InlineData("""{"sensorTemperatureUnit":"fahrenheit"}""", "fahrenheit")]
+    [InlineData("""{"sensorTemperatureUnit":"celsius"}""", "celsius")]
+    [InlineData("""{"sensorTemperatureUnit":"unknown"}""", "weather")]
+    [InlineData("""{"sensorTemperatureUnit":true}""", "weather")]
+    [InlineData("""{"sensorTemperatureUnit":null}""", "weather")]
+    public void SensorTemperatureUnitSurvivesSaveAndReachesThePanel(string display, string expected)
+    {
+        var (store, path) = NewStore();
+        try
+        {
+            Assert.Null(store.Save("{\"display\":" + display + "}"));
+            var saved = new ConfigStore(path).Get();
+            Assert.Equal(expected, saved.Display.SensorTemperatureUnit);
+            var publicConfig = JsonSerializer.SerializeToElement(saved.ToPublic(), ConfigStore.WriteOpts);
+            Assert.Equal(expected, publicConfig.GetProperty("display").GetProperty("sensorTemperatureUnit").GetString());
+        }
+        finally { File.Delete(path); File.Delete(path + ".bak"); }
+    }
+
+    [Theory]
     [InlineData("{}", "bytes")]
     [InlineData("""{"networkSpeedUnit":"bits"}""", "bits")]
     [InlineData("""{"networkSpeedUnit":"bytes"}""", "bytes")]
